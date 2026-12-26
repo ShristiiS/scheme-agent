@@ -343,6 +343,77 @@ def join_questions(message, rules, papers, log=print):
     return {"details": details, "papers": paper_groups}
 
 
+QUESTION_REPORT = {"name": "report", "description": "Say for each id if the question asks exactly what the line says.", "input_schema": {
+    "type": "object", "properties": {"checks": {"type": "array", "items": {"type": "object", "properties": {
+        "id": {"type": "string"},
+        "clear": {"type": "boolean", "description": "false when you cannot tell what the line means"},
+        "right": {"type": "boolean", "description": "true when the question asks exactly what the line says"},
+        "question": {"type": "string", "description": "when right is false: a better Yes/No question. Otherwise empty"},
+        "good_answer": {"type": "string", "enum": ["yes", "no", ""], "description": "when right is false: the answer that meets the rule"}},
+        "required": ["id", "clear", "right", "question", "good_answer"]}}}, "required": ["checks"]}}
+AGREE_REPORT = {"name": "report", "description": "Say for each id if the new question is right.", "input_schema": {
+    "type": "object", "properties": {"answers": {"type": "array", "items": {"type": "object", "properties": {
+        "id": {"type": "string"}, "agree": {"type": "boolean"}}, "required": ["id", "agree"]}}}, "required": ["answers"]}}
+
+
+def _meets(detail, rule):
+    if detail.get("type") == "number":
+        return f"a number {rule.get('test')} {rule.get('limit')}"
+    return rule.get("good_answer") or ""
+
+
+def check_questions(details, lines, log=print):
+    """The Skeptic reads every question before the user does. Rule must agree with each new one.
+    lines: {id: {"scheme", "line"}}. Returns the details, and the ids that cannot be asked or were not checked."""
+    rows = [{"id": x["id"], **(lines.get(x["id"]) or {}), "question": d["ask"], "answer_that_meets_the_rule": _meets(d, x)}
+            for d in details for x in d["rules"]]
+    if not rows:
+        return details, set(), set()
+    ids = {r["id"] for r in rows}
+
+    def check(r):
+        problems = [f"This id is missing: {i}" for i in ids - {c.get("id") for c in r.get("checks") or []}]
+        return problems + [f"Write a better question and its good_answer: {c.get('id')}" for c in r.get("checks") or []
+                           if c.get("clear") and not c.get("right") and (not c.get("question") or c.get("good_answer") not in ("yes", "no"))]
+
+    def ask(role, goal, tool, report, task, check):
+        try:
+            return run_agent(role=role, goal=goal, uses="nothing, only the list in the task", limits="3 turns", report=report,
+                             skill_name="questions", task=task, tools=[tool], do={}, check=check, max_turns=3, log=log)
+        except Exception as e:
+            log(f"  [code] the questions could not be checked: {e}")
+            return None
+
+    found = ask("Skeptic agent", "Check that each question asks exactly what the scheme's line says.", QUESTION_REPORT,
+                "a check for each id", json.dumps(rows, ensure_ascii=False), check)
+    if not found:
+        return details, set(), ids
+    checks = {c["id"]: c for c in found["checks"] if c.get("id") in ids}
+    new = {i: c for i, c in checks.items() if c.get("clear") and not c.get("right")}
+    unclear = {i for i, c in checks.items() if not c.get("clear")}
+    if new:
+        shown = [{"id": i, **(lines.get(i) or {}), "question": c["question"], "answer_that_meets_the_rule": c["good_answer"]} for i, c in new.items()]
+        reply = ask("Rule agent", "Check each new question against the scheme's line. Do not simply agree.", AGREE_REPORT,
+                    "agree true or false for each id", json.dumps(shown, ensure_ascii=False),
+                    lambda r: [f"This id is missing: {i}" for i in set(new) - {a.get("id") for a in r.get("answers") or []}])
+        agreed = {a["id"] for a in (reply or {}).get("answers") or [] if a.get("agree")}
+        unclear |= set(new) - agreed
+        new = {i: c for i, c in new.items() if i in agreed}
+    kept = []
+    for d in details:
+        rules = [x for x in d["rules"] if x["id"] not in new and x["id"] not in unclear]
+        if rules:
+            kept.append({**d, "rules": rules, "slugs": sorted({_slug(x["id"]) for x in rules})})
+    for i, c in new.items():
+        old = next(r["question"] for r in rows if r["id"] == i)
+        log(f"  [code] question changed: {old} -> {c['question']} (met by {c['good_answer']})")
+        kept.append({"ask": c["question"], "type": "yes_no", "good_answer": c["good_answer"], "new": True,
+                     "rules": [{"id": i, "test": "", "limit": 0, "good_answer": c["good_answer"]}], "slugs": [_slug(i)]})
+    for i in unclear:
+        log(f"  [code] the agents do not agree what this rule means, so it is not asked: {i}")
+    return kept, unclear, set()
+
+
 def detail_answers(detail, answer):
     """Turn one user answer into yes, no or not_known for each rule id."""
     ids = [r["id"] for r in detail.get("rules") or []]

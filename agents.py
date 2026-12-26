@@ -712,11 +712,13 @@ def apply_answers(report, rules, papers):
             continue
         if answer == good:
             r["mark"] = "pass"
+            r["why"] = f"You answered {answer}: {r.get('question') or r.get('words')}"
             r["question"] = ""
         elif r.get("unsure"):
             continue
         else:
             r["mark"] = "fixable" if r.get("can_change") else "fail"
+            r["why"] = f"You answered {answer}: {r.get('question') or r.get('words')}"
             r["question"] = ""
     # a choice is skipped only when both agents put it in a group that now passes
     done = [r for r in out["rules"] if r.get("mark") == "pass"]
@@ -730,9 +732,9 @@ def apply_answers(report, rules, papers):
             continue
         answer = papers.get(p.get("id"))
         if answer == "yes":
-            p["mark"] = "have"
+            p["mark"], p["why"] = "have", "You said you have it"
         elif answer == "no":
-            p["mark"] = "missing"
+            p["mark"], p["why"] = "missing", "You said you do not have it"
         elif answer == "not_for_me" and p.get("unsure"):
             p["mark"] = "not_needed"
     out["result"] = result_of(out)
