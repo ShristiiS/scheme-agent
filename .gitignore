@@ -1,0 +1,7 @@
+.env
+.venv/
+__pycache__/
+setup*.py
+fix*.py
+check.py
+test_key.py
