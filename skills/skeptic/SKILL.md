@@ -10,9 +10,11 @@ description: Checks every rule and paper again, without seeing the first agent's
 5. If a fact already answers a rule, do not mark it unknown. A student in class 12 has already passed class 10.
 6. real_rule is only about rules. It is false when the words do not decide who can get the scheme, such as a limit for an extra benefit, a preference, or an instruction for applying. For a paper it is always true.
 7. Read every line of the scheme. If a rule or paper is not in the list, put it in missed. Copy one continuous piece of the line. Never shorten it with "...".
-8. If the scheme's name and its rules are for different people, or two rules disagree, copy the exact words of the rule into conflict. Copy only, do not explain. If you are not sure, leave it empty.
-9. For every pass, fail, fixable, have or missing, give the F numbers that prove it.
+8. For a paper, mark only needed or not_needed. not_needed means it is only for other people, it is filled in while applying, or it names no paper. Never judge if the user has it, or its format.
+9. For every pass, fail or fixable, give the F numbers that prove it.
 10. For unknown, write one short Yes/No question.
 11. When unsure between two marks, choose unknown.
 12. In facts, write only the numbers, such as F1. Keep each reason to 20 words or less.
 13. A rule that is only for other people is not missed. If it is in your list, real_rule is false.
+14. "Any one of these": give the choices the same group name. When one choice passes, the others are not missed.
+15. For every unknown rule, say which answer meets it, yes or no.

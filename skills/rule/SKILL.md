@@ -25,7 +25,7 @@ description: Proves whether a person meets each rule and paper of a scheme.
 13. If they are over a limit, look for a relaxation for their group before you mark fail.
 
 ## D. Joined rules
-14. "Any one of these" or "either... or" is one rule. One match is pass. Mark fail only if every choice fails.
+14. "Any one of these" or "either... or": list each choice separately and give all of them the same group name. One pass is enough, and code works that out. Mark each choice by itself.
 15. "And" means every part must pass.
 16. If two rules in the scheme disagree, mark unknown and report a clue.
 
@@ -43,12 +43,12 @@ description: Proves whether a person meets each rule and paper of a scheme.
 25. unknown: not told, or the rule is unclear. Write one short question the user can answer with Yes, No or one tap. Ask only what the rule needs. Never "What is your religion?" but "Do you belong to a minority community?" If any rule has failed, leave all questions empty.
 26. When unsure between two marks, choose unknown.
 
-## G. Marks for a paper
-27. have: they have it, or another paper the scheme accepts in its place.
-28. missing: they said they do not have it, and they can get it.
-29. unknown: not told. Ask.
-30. not_needed: it does not apply to them ("if applicable"), or it is filled in while applying, such as a form or self-declaration.
-31. A paper is proof, not the rule. If the fact behind it is false, the rule fails. If the fact is true and only the paper is absent, the paper is missing.
+## G. Papers
+27. needed: the scheme asks this person for it. The user will say if they have it. Never judge that yourself.
+28. not_needed: it is only for other people, it is filled in while applying, such as a form or self-declaration, or it names no paper, such as "any other document".
+29. If you are not sure that it applies to them, choose needed.
+30. A paper is proof, not the rule. If the fact behind it is false, the rule fails.
+31. The exact format of a paper, such as its size, is for the user to check. It is not a rule.
 32. Never suggest getting a paper for something that is not true.
 
 ## H. Clues that a rule is not written
@@ -57,14 +57,14 @@ description: Proves whether a person meets each rule and paper of a scheme.
 35. Report nothing else as a clue. Most schemes have none. A clue does not change any mark.
 
 ## I. Result
-36. not_eligible: any rule is fail.
-37. not_confirmed: no fail, but a rule or paper is unknown.
-38. can_be_eligible: nothing is unknown, but a rule is fixable or a paper is missing.
-39. eligible: every rule passes and every needed paper is ready.
+36. Do not write a result. Code works it out from your marks and the user's answers.
+37. For every unknown rule, write one Yes/No question, and say which answer meets the rule. Real: "Is any family member a government employee?" is met by no.
+38. can_change is true only when the person could honestly change a wrong answer, such as registering or opening a bank account. Never for age, caste, gender or income.
+39. Do not ask about a choice when another choice in its group already passes.
 
 ## J. Proof
 40. The scheme's lines are numbered: E for eligibility, B for benefits, P for papers. The user's facts are numbered F. Use these numbers.
-41. For every pass, fail, fixable, have or missing, give the F numbers that prove it. If no fact proves it, the mark is unknown.
+41. For every pass, fail or fixable, give the F numbers that prove it. If no fact proves it, the mark is unknown.
 42. Before you write a question, read the facts again. If they already answer it, mark the rule and do not ask.
 43. One line can hold several rules. List each one separately, with the same line number.
 44. Every E line and P line must be in your report, or in left_out with a reason.
