@@ -1,5 +1,5 @@
 """Turn the user's words into facts, then check them."""
-import json
+import json, re
 from agents import _plain, run_agent
 from cards import NUMBERS, WHO, _allowed, _fits, _fix_value
 from match import LABELS, PAPER_LABELS
@@ -189,3 +189,176 @@ def read_profile(message, log=print):
         out.append({"need": need.get("need"), "helped_name": need.get("helped_name"),
                     "clear": bool(need.get("clear")), "facts": facts, "to_confirm": confirm})
     return {"needs": out}
+
+
+JOIN_REPORT = {"name": "report", "description": "Join the questions that one answer can settle.", "input_schema": {
+    "type": "object", "properties": {
+        "details": {"type": "array", "items": {"type": "object", "properties": {
+            "ask": {"type": "string"},
+            "type": {"type": "string", "enum": ["yes_no", "number"]},
+            "good_answer": {"type": "string", "enum": ["yes", "no", ""],
+                            "description": "for yes_no: the answer that meets these rules"},
+            "rules": {"type": "array", "items": {"type": "object", "properties": {
+                "id": {"type": "string"},
+                "test": {"type": "string", "enum": ["below", "at_most", "above", "at_least", ""]},
+                "limit": {"type": "number", "description": "for number: the limit in full, money as rupees for one year"}},
+                "required": ["id", "test", "limit"]}}},
+            "required": ["ask", "type", "good_answer", "rules"]}},
+        "papers": {"type": "array", "items": {"type": "object", "properties": {
+            "label": {"type": "string"},
+            "prefill": {"type": "string", "enum": ["yes", "no", ""]},
+            "prefill_words": {"type": "string"},
+            "ids": {"type": "array", "items": {"type": "string"}}},
+            "required": ["label", "prefill", "prefill_words", "ids"]}}},
+    "required": ["details", "papers"]}}
+UNITS = {"crore": 10000000, "lakh": 100000, "lac": 100000, "thousand": 1000, "hazaar": 1000, "hazar": 1000}
+
+
+def _slug(item_id):
+    return str(item_id).split(":", 1)[0]
+
+
+def _numbers_in(text):
+    found = []
+    raw = text or ""
+    for m in re.finditer(r"(\d+(?:\.\d+)?)\s*(crore|lakh|lac|thousand|hazaar|hazar)", raw, re.I):
+        found.append(float(m.group(1)) * UNITS[m.group(2).lower()])
+    for m in re.finditer(r"\d{1,3}(?:,\d{2,3})+", raw):
+        found.append(float(m.group(0).replace(",", "")))
+    for m in re.finditer(r"\d+(?:\.\d+)?", raw):
+        found.append(float(m.group(0)))
+    return found
+
+
+def _limit_in_words(limit, words):
+    try:
+        limit = float(limit)
+    except (TypeError, ValueError):
+        return False
+    found = _numbers_in(words)
+    return any(abs(limit - n) < 0.01 or abs(limit / 12 - n) < 0.01 for n in found)
+
+
+def _own_rule(rule):
+    return {"ask": rule.get("question") or rule.get("words") or "", "type": "yes_no",
+            "good_answer": rule.get("good_answer") or "",
+            "rules": [{"id": rule["id"], "test": "", "limit": 0, "good_answer": rule.get("good_answer") or ""}],
+            "slugs": [_slug(rule["id"])]}
+
+
+def _own_paper(paper):
+    return {"label": paper.get("words") or "", "prefill": "", "prefill_words": "", "ids": [paper["id"]],
+            "words": [{"id": paper["id"], "slug": _slug(paper["id"]), "words": paper.get("words") or "",
+                       "unsure": bool(paper.get("unsure"))}]}
+
+
+def _holds_number(test, got, limit):
+    if test == "below":
+        return got < limit
+    if test == "at_most":
+        return got <= limit
+    if test == "above":
+        return got > limit
+    if test == "at_least":
+        return got >= limit
+    return None
+
+
+def _join(message, shown_rules, shown_papers, log):
+    return run_agent(
+        role="Profile agent", goal="Join the questions that one answer can settle.",
+        uses="nothing, only the message and the lists in the task", limits="3 turns",
+        report="the joined details and papers", skill_name="profile",
+        task=f"User message:\n{message}\n\nRules:\n{json.dumps(shown_rules, ensure_ascii=False)}\n\n"
+             f"Papers:\n{json.dumps(shown_papers, ensure_ascii=False)}",
+        tools=[JOIN_REPORT], do={}, check=lambda r: [], max_turns=3, log=log)
+
+
+def join_questions(message, rules, papers, log=print):
+    rules, papers = list(rules or []), list(papers or [])
+    by_rule = {r["id"]: r for r in rules}
+    by_paper = {p["id"]: p for p in papers}
+    shown_rules = [{k: r.get(k) for k in ("id", "about", "words", "question")} for r in rules]
+    shown_papers = [{k: p.get(k) for k in ("id", "about", "words")} for p in papers]
+    if not rules and not papers:
+        return {"details": [], "papers": []}
+    try:
+        report = _join(message, shown_rules, shown_papers, log)
+    except Exception as e:
+        log(f"  [code] the questions could not be joined: {e}")
+        report = None
+    details, paper_groups, used = [], [], set()
+    if report:
+        for item in report.get("details") or []:
+            ids = [x.get("id") for x in item.get("rules") or []]
+            bad = (not ids or any(i not in by_rule or i in used for i in ids) or len(ids) != len(set(ids)))
+            if item.get("type") == "yes_no":
+                bad = bad or any((by_rule.get(i) or {}).get("good_answer") != item.get("good_answer") for i in ids)
+            elif item.get("type") == "number":
+                bad = bad or any(
+                    (x.get("test") not in ("below", "at_most", "above", "at_least")
+                     or not _limit_in_words(x.get("limit"), (by_rule.get(x.get("id")) or {}).get("words") or ""))
+                    for x in item.get("rules") or [])
+                # an upper limit and a lower limit in one question: one of them may be read the wrong way round
+                bad = bad or len({x.get("test") in ("below", "at_most") for x in item.get("rules") or []}) > 1
+            else:
+                bad = True
+            if bad:
+                log("  [code] this joined question is asked one by one")
+                for i in ids:
+                    if i in by_rule and i not in used:
+                        details.append(_own_rule(by_rule[i]))
+                        used.add(i)
+                continue
+            used.update(ids)
+            details.append({"ask": item.get("ask") or "", "type": item.get("type"),
+                            "good_answer": item.get("good_answer") or "",
+                            "rules": [{"id": x["id"], "test": x.get("test") or "", "limit": x.get("limit") or 0,
+                                       "good_answer": by_rule[x["id"]].get("good_answer") or ""} for x in item["rules"]],
+                            "slugs": sorted({_slug(i) for i in ids})})
+        for item in report.get("papers") or []:
+            ids = item.get("ids") or []
+            if not ids or any(i not in by_paper or i in used for i in ids) or len(ids) != len(set(ids)):
+                log("  [code] this joined paper is asked one by one")
+                for i in ids:
+                    if i in by_paper and i not in used:
+                        paper_groups.append(_own_paper(by_paper[i]))
+                        used.add(i)
+                continue
+            used.update(ids)
+            prefill, words = item.get("prefill") or "", item.get("prefill_words") or ""
+            if prefill and (not _plain(words) or _plain(words) not in _plain(message)):
+                prefill = ""
+            paper_groups.append({"label": item.get("label") or "", "prefill": prefill, "prefill_words": words, "ids": ids,
+                                 "words": [{"id": i, "slug": _slug(i), "words": by_paper[i].get("words") or "",
+                                            "unsure": bool(by_paper[i].get("unsure"))} for i in ids]})
+    for rule in rules:
+        if rule["id"] not in used:
+            details.append(_own_rule(rule))
+            used.add(rule["id"])
+    for paper in papers:
+        if paper["id"] not in used:
+            paper_groups.append(_own_paper(paper))
+            used.add(paper["id"])
+    return {"details": details, "papers": paper_groups}
+
+
+def detail_answers(detail, answer):
+    """Turn one user answer into yes, no or not_known for each rule id."""
+    ids = [r["id"] for r in detail.get("rules") or []]
+    if answer in (None, "", "not_known"):
+        return {i: "not_known" for i in ids}
+    if detail.get("type") != "number":
+        value = answer if answer in ("yes", "no") else "not_known"
+        return {i: value for i in ids}
+    try:
+        got = float(answer)
+    except (TypeError, ValueError):
+        return {i: "not_known" for i in ids}
+    out = {}
+    for rule in detail.get("rules") or []:
+        met = _holds_number(rule.get("test"), got, float(rule.get("limit") or 0))
+        good = rule.get("good_answer") or "yes"
+        other = "no" if good == "yes" else "yes"
+        out[rule["id"]] = "not_known" if met is None else (good if met else other)
+    return out

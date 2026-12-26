@@ -1,37 +1,130 @@
-"""The team: Front Desk, Manager (master), Finder, Rule and Skeptic, working on one case."""
-import json, re, threading
+"""The team: Front Desk, Manager, Profile, Finder, Rule and Skeptic, working on one case."""
+import json, re, threading, time
 from concurrent.futures import ThreadPoolExecutor
-from agents import double_check, rule_agent, run_agent
+from agents import apply_answers, double_check, result_of, rule_agent, run_agent
+from profile import detail_answers, join_questions, read_profile
 from schemes import SCHEMES, STATES, TABS, find_scheme, search_schemes
 
-TOP = 10             # schemes the Finder may put forward each time it is called
+TOP = 10
 MANAGER_TURNS = 15
 FINDER_TURNS = 7
+LIMIT = 200  # seconds. After this no new agent starts, and the ones already working may finish
 ALL_TABS = ["General"] + list(TABS)
+ORDER = ["eligible", "can_be_eligible", "not_confirmed", "not_eligible"]
+_print = threading.Lock()
 
 
 class Case:
-    """Working memory: everything about this one visit. It is gone when the visit ends."""
+    """Working memory for one visit. to_json and from_json keep it for the next request."""
 
     def __init__(self, message, tab="General", details=""):
-        self.message, self.tab, self.details = message, tab, details
-        self.part = ""         # the user's exact words for the part to do, from the Front Desk
-        self.shortlist = {}    # slug -> ""
-        self.checked = {}      # slug -> the Rule agent's report, or None if it could not finish
-        self.double_checked = set()
+        self.message, self.tab, self.details = message, tab, details or ""
+        self.part = ""
+        self.profile = None
+        self.shortlist = {}
+        self.first = {}
+        self.reports = {}
+        self.questions = {"details": [], "papers": []}
+        self.answered = []
+        self.asked = False
+        self.unasked = []
         self.finder_calls = 0
+        self.status = ""
+        self.to_user = ""
+        self.other_tab = ""
+        self.phase = "start"
+        self.new_facts_done = False
+        self.deadline = 0
+        self.rejected = 0
 
     def facts(self):
-        return f"The user wrote: {self.message}" + (f"\nDetails from the form: {self.details}" if self.details else "")
+        text = f"The user wrote: {self.message}" + (f"\nDetails from the form: {self.details}" if self.details else "")
+        for item in self.answered:
+            answer = {"": "", "not_known": "I don't know", "not_for_me": "this does not apply to me"}.get(str(item["answer"]), item["answer"])
+            if answer != "":
+                # one line without a sentence break, so that a question and its answer stay one fact
+                question = re.sub(r"[.?!।]+(?=\s|$)", "", item["question"]).strip()
+                text += f"\nAsked: {question} - the user answered: {answer}"
+        return text
 
     def task(self):
         return self.facts() + (f"\nDo only this part: {self.part}" if self.part else "")
 
     def waiting(self):
-        return [s for s in self.shortlist if s not in self.checked]
+        return [s for s in self.shortlist if s not in self.first]
+
+    def pending(self):
+        return [s for s in self.first if s not in self.reports]
 
     def result(self, slug):
-        return self.checked[slug]["result"] if self.checked.get(slug) else "not_confirmed"
+        report = self.reports.get(slug)  # only a scheme checked by both agents has a result
+        if not report:
+            return "not_confirmed"
+        return report.get("result") or result_of(report)
+
+    def to_json(self):
+        keep = ("message", "tab", "details", "part", "profile", "shortlist", "first", "reports", "questions",
+                "answered", "asked", "unasked", "finder_calls", "status", "to_user", "other_tab", "phase",
+                "new_facts_done", "rejected")
+        return json.dumps({k: getattr(self, k) for k in keep}, ensure_ascii=False)
+
+    @classmethod
+    def from_json(cls, text):
+        data = json.loads(text)
+        case = cls(data["message"], data.get("tab") or "General", data.get("details") or "")
+        for key, value in data.items():
+            setattr(case, key, value)
+        return case
+
+
+def _late(case):
+    return bool(case.deadline) and time.time() >= case.deadline
+
+
+def _try(work, log):
+    """An agent that stops with an error never stops the visit."""
+    try:
+        return work()
+    except Exception as e:
+        log(f"  [code] an agent stopped: {type(e).__name__}: {e}")
+        return None
+
+
+def _room(case):
+    """Before the questions: 10 schemes in all. After the answers: 10 that are still possible."""
+    if case.phase == "finish":
+        return max(0, TOP - sum(case.result(s) != "not_eligible" for s in case.shortlist))
+    return max(0, TOP - len(case.shortlist))
+
+
+ASKED = {"error": "The questions are with the user now. Call report with finished true"}
+
+
+def _with_user(case):
+    return case.phase == "start" and case.status == "questions"
+
+
+def _state_in(case):
+    if case.profile:
+        for need in case.profile.get("needs") or []:
+            for fact in (need.get("facts") or []) + (need.get("to_confirm") or []):
+                if fact.get("field") == "state" and fact.get("value") in STATES:
+                    return fact["value"]
+    text = (case.message + " " + (case.details or "")).lower()
+    found = [s for s in STATES if s.lower() in text]
+    return max(found, key=len) if found else None
+
+
+def _profile_text(case):
+    if not case.profile:
+        return "Profile: not done yet"
+    lines = [f"State: {_state_in(case) or 'not known'}"]
+    for need in case.profile.get("needs") or []:
+        for fact in need.get("facts") or []:
+            lines.append(f"{fact.get('who')} {fact.get('field')} {fact.get('value')} words: {fact.get('words')}")
+        for fact in need.get("to_confirm") or []:
+            lines.append(f"{fact.get('who')} {fact.get('field')} not sure words: {fact.get('words')}")
+    return "Profile:\n" + "\n".join(lines)
 
 
 # ---------------------------------------------------------------- Front Desk
@@ -62,6 +155,8 @@ def front_desk(case, log=print):
                 return ["Do not write a number that is not in the user's message"]
         return []
 
+    if _late(case):
+        return {"action": "pass", "part": "", "other_tab": "", "to_user": ""}
     return run_agent(
         role="Front Desk agent", goal="Understand what the user wants and send it the right way.", uses="nothing, only your judgement",
         limits="3 turns", report="what should happen with this question", skill_name="front_desk",
@@ -69,7 +164,18 @@ def front_desk(case, log=print):
         tools=[FRONT_REPORT], do={}, check=check, max_turns=3, log=log)
 
 
-# ---------------------------------------------------------------- Finder
+# ---------------------------------------------------------------- Profile, Finder, Rule, Skeptic
+def call_profile(case, log=print):
+    if _with_user(case):
+        return ASKED
+    if case.profile:
+        return {"profile": "already done"}
+    if _late(case):
+        return {"error": "time is over"}
+    case.profile = read_profile(case.facts(), log) or {"needs": []}
+    return {"profile": "done"}
+
+
 STATE = {"type": "string", "enum": [""] + STATES, "description": "the user's state, or empty if not known"}
 SEARCH = {"name": "search_schemes", "description": "Search all schemes by need. Gives this state's schemes and all-India ones.",
           "input_schema": {"type": "object", "properties": {"words": {"type": "string"}, "state": STATE}, "required": ["words", "state"]}}
@@ -80,14 +186,20 @@ FINDER_REPORT = {"name": "report", "description": "Give the schemes that may fit
     "required": ["slugs"]}}
 
 
-def _state_in(case):
-    text = (case.message + " " + (case.details or "")).lower()
-    found = [s for s in STATES if s.lower() in text]
-    return max(found, key=len) if found else None
-
-
 def finder(case, reason, log=print):
+    if _with_user(case):
+        return ASKED
+    if case.phase == "finish":
+        if case.new_facts_done:
+            return {"error": "The search after the answers is already done"}
+        reason = "new_facts"
+        case.new_facts_done = True
+    if _late(case):
+        return {"error": "time is over"}
     seen = set()
+    room = _room(case)
+    if not room:
+        return {"error": f"There are already {TOP} schemes. Work with these"}
 
     def cards(result):
         for s in result.get("schemes", []):
@@ -97,157 +209,353 @@ def finder(case, reason, log=print):
 
     def check(r):
         problems = [f"You have not seen a scheme called {s}. Report only schemes from your searches" for s in r["slugs"] if s not in seen]
-        problems += [f"{s} was already checked. Leave it out" for s in r["slugs"] if s in case.checked]
-        if len(r["slugs"]) > TOP:
-            problems.append(f"At most {TOP} schemes. Keep the best ones")
+        problems += [f"{s} was already checked. Leave it out" for s in r["slugs"] if s in case.first]
+        if len(r["slugs"]) > room:
+            problems.append(f"At most {room} schemes. Keep the best ones")
         return problems
 
     case.finder_calls += 1
-    done = ", ".join(case.checked) or "none"
+    done = ", ".join(case.first) or "none"
     first = ""
     if reason == "first_search":
-        found = cards(search_schemes(case.message, _state_in(case), case.tab, case.checked))
+        found = cards(search_schemes(case.message, _state_in(case), case.tab, case.first))
         first = "\n\nFirst search with the user's own words:\n" + json.dumps(found, ensure_ascii=False)
     report = run_agent(
         role="Finder agent", goal="Find the schemes that may fit this need.", uses="search_schemes, find_scheme",
-        limits=f"{FINDER_TURNS} turns, and {TOP} schemes in your report", report="the slugs of the schemes that may fit, best first",
+        limits=f"{FINDER_TURNS} turns, and {room} schemes in your report", report="the slugs of the schemes that may fit, best first",
         skill_name="finder",
-        task=f"Reason: {reason}\n\n{case.task()}\n\nSchemes already checked: {done}{first}",
+        task=f"Reason: {reason}\n\n{case.task()}\n\n{_profile_text(case)}\n\nSchemes already checked: {done}{first}",
         tools=[SEARCH, FIND, FINDER_REPORT],
-        do={"search_schemes": lambda words, state="": cards(search_schemes(words, state or None, case.tab, case.checked)),
+        do={"search_schemes": lambda words, state="": cards(search_schemes(words, state or None, case.tab, case.first)),
             "find_scheme": lambda name, state="": cards(find_scheme(name, state or None))},
         check=check, max_turns=FINDER_TURNS, log=log)
     if not report:
         return {"error": "The Finder did not finish"}
-    for slug in report["slugs"]:
+    for slug in report["slugs"][:room]:
         case.shortlist[slug] = ""
-    return {"found": [{"slug": slug, "name": SCHEMES[slug]["name"]} for slug in report["slugs"]]}
+    return {"found": [{"slug": slug, "name": SCHEMES[slug]["name"]} for slug in report["slugs"][:room] if slug in SCHEMES]}
 
 
-# ---------------------------------------------------------------- Rule, for several schemes at the same time
-_print = threading.Lock()
+def _run_many(slugs, one, log):
+    with ThreadPoolExecutor(min(TOP, len(slugs) or 1)) as pool:
+        return list(pool.map(one, slugs))
 
 
-def check_schemes(case, slugs, log=print):
-    slugs = [s for s in dict.fromkeys(slugs) if s in case.shortlist and s not in case.checked][:TOP]
+def call_rule(case, slugs, log=print):
+    if _with_user(case):
+        return ASKED
+    slugs = [s for s in dict.fromkeys(slugs) if s in case.shortlist and s not in case.first][:TOP]
     if not slugs:
         return {"error": "None of these is waiting to be checked", "waiting": case.waiting()}
 
     def one(slug):
         lines = []
-        try:
-            report = rule_agent(slug, case.task(), log=lines.append)
-        except Exception as e:
-            lines.append(f"  [code] could not check this scheme: {e}")
-            report = None
+        report = None
+        if not _late(case):
+            try:
+                report = rule_agent(slug, case.task(), log=lines.append)
+            except Exception as e:
+                lines.append(f"  [code] could not check this scheme: {e}")
         with _print:
-            log(f"  --- {SCHEMES[slug]['name']}")
+            log(f"  --- {SCHEMES.get(slug, {}).get('name') or slug}")
             for line in lines:
                 log("  " + line)
         return slug, report
 
-    with ThreadPoolExecutor(5) as pool:
-        case.checked.update(pool.map(one, slugs))
-    answer = []
-    for slug in slugs:
-        r = case.checked[slug] or {"rules": [], "papers": []}
-        answer.append({"slug": slug, "result": case.result(slug),
-                       "failed": [x["words"][:120] for x in r["rules"] if x["mark"] == "fail"],
-                       "missing": [x["words"][:80] for x in r["rules"] + r["papers"] if x["mark"] in ("fixable", "missing")],
-                       "unknown": [x["question"] for x in r["rules"] + r["papers"] if x["mark"] == "unknown" and x["question"]]})
-    return {"checked": answer, "still_waiting": case.waiting()}
+    for slug, report in _run_many(slugs, one, log):
+        case.first[slug] = report
+    return {"checked": slugs, "still_waiting": case.waiting()}
 
 
-def double_check_schemes(case, slugs, log=print):
-    slugs = [s for s in dict.fromkeys(slugs) if s in case.checked and s not in case.double_checked]
+def call_skeptic(case, slugs, log=print):
+    slugs = [s for s in dict.fromkeys(slugs) if s in case.first and s not in case.reports][:TOP]
     if not slugs:
         return {"error": "None of these is waiting to be double-checked"}
 
     def one(slug):
-        if case.checked[slug] is None:
+        if case.first[slug] is None:
             return slug, None
         lines = []
-        try:
-            report = double_check(slug, case.task(), case.checked[slug], log=lines.append)
-        except Exception as e:
-            lines.append(f"  [code] could not double-check this scheme: {e}")
-            report = None
+        report = None
+        if not _late(case):
+            try:
+                report = double_check(slug, case.task(), case.first[slug], log=lines.append)
+            except Exception as e:
+                lines.append(f"  [code] could not double-check this scheme: {e}")
         with _print:
-            log(f"  --- {SCHEMES[slug]['name']}")
+            log(f"  --- {SCHEMES.get(slug, {}).get('name') or slug}")
             for line in lines:
                 log("  " + line)
         return slug, report
 
-    with ThreadPoolExecutor(5) as pool:
-        for slug, report in pool.map(one, slugs):
-            case.checked[slug] = report
-            case.double_checked.add(slug)
-    answer = []
-    for slug in slugs:
-        r = case.checked[slug] or {"rules": [], "papers": []}
-        answer.append({"slug": slug, "result": case.result(slug),
-                       "failed": [x["words"][:120] for x in r["rules"] if x["mark"] == "fail"],
-                       "missing": [x["words"][:80] for x in r["rules"] + r["papers"] if x["mark"] in ("fixable", "missing")],
-                       "unknown": [x["question"] for x in r["rules"] + r["papers"] if x["mark"] == "unknown" and x["question"]]})
-    return {"double_checked": answer}
+    for slug, report in _run_many(slugs, one, log):
+        case.reports[slug] = report
+    return {"double_checked": [{"slug": s, "result": case.result(s)} for s in slugs]}
 
 
-# ---------------------------------------------------------------- Manager, the master
+def _collect(case):
+    rules, papers = [], []
+    for slug, report in case.reports.items():
+        if not report or case.result(slug) == "not_eligible":
+            continue
+        for rule in report.get("rules") or []:
+            if rule.get("mark") == "unknown" and rule.get("question") and rule.get("good_answer") in ("yes", "no"):
+                rules.append({"id": f"{slug}:{rule['id']}", "about": rule.get("about") or "",
+                              "words": rule.get("words") or "", "question": rule["question"],
+                              "good_answer": rule["good_answer"]})
+        for paper in report.get("papers") or []:
+            if paper.get("mark") == "needed":
+                papers.append({"id": f"{slug}:{paper['id']}", "about": paper.get("about") or "",
+                               "words": paper.get("words") or "", "unsure": bool(paper.get("unsure"))})
+    return rules, papers
+
+
+def ask_user(case, log=print):
+    if case.asked:
+        return {"error": "ask_user works only once"}
+    if not case.finder_calls:
+        return {"error": "No search was done yet"}
+    if case.waiting() or case.pending() or any(s not in case.reports for s in case.shortlist):
+        return {"error": "A scheme is not checked by both yet"}
+    if not case.shortlist and case.finder_calls < 2:
+        return {"error": "Nothing was found, and only one kind of search was tried"}
+    rules, papers = _collect(case)
+    if not rules and not papers:
+        case.asked = True
+        case.questions = {"details": [], "papers": []}
+        return {"ask": "nothing needs an answer"}
+    joined = join_questions(case.facts(), rules, papers, log)
+    details = sorted(joined.get("details") or [], key=lambda q: -len(q.get("slugs") or []))
+    case.questions = {"details": details[:5], "papers": joined.get("papers") or []}
+    case.unasked = details[5:]
+    case.asked = True
+    case.status = "questions"
+    return {"asked": len(case.questions["details"]) + len(case.questions["papers"]), "next": "call report with finished true"}
+
+
+# ---------------------------------------------------------------- Manager
+CALL_PROFILE = {"name": "call_profile", "description": "The Profile agent turns the user's words into facts.",
+                "input_schema": {"type": "object", "properties": {}}}
 CALL_FINDER = {"name": "call_finder", "description": "The Finder agent searches for schemes.",
                "input_schema": {"type": "object", "properties": {
-                   "reason": {"type": "string", "enum": ["first_search", "try_other_words", "next_best"]}}, "required": ["reason"]}}
+                   "reason": {"type": "string", "enum": ["first_search", "try_other_words", "next_best", "new_facts"]}},
+                   "required": ["reason"]}}
 CALL_RULE = {"name": "call_rule", "description": "The Rule agent proves whether the person qualifies. Send all the schemes you want checked together.",
              "input_schema": {"type": "object", "properties": {"slugs": {"type": "array", "items": {"type": "string"}}}, "required": ["slugs"]}}
 CALL_SKEPTIC = {"name": "call_skeptic", "description": "The Skeptic checks the Rule agent's marks. Send the schemes that are already checked.",
                 "input_schema": {"type": "object", "properties": {"slugs": {"type": "array", "items": {"type": "string"}}}, "required": ["slugs"]}}
+ASK_USER = {"name": "ask_user", "description": "Ask the user the open questions. Works only once, after every scheme is checked.",
+            "input_schema": {"type": "object", "properties": {}}}
 MANAGER_REPORT = {"name": "report", "description": "Say that the work is finished.", "input_schema": {
     "type": "object", "properties": {"finished": {"type": "boolean"}}, "required": ["finished"]}}
 
 
 def not_finished(case):
-    """Code's lock: the Manager cannot stop while something is unproven."""
+    if _late(case):
+        return []
+    if case.phase == "finish" and not case.new_facts_done:
+        return ["Not finished: call the Finder with reason new_facts"]
+    if not case.profile and case.phase == "start":
+        return ["Not finished: Profile is not done yet"]
     if case.waiting():
         return [f"Not finished: these schemes are not checked yet: {', '.join(case.waiting())}"]
-    pending = [s for s in case.checked if s not in case.double_checked]
-    if pending:
-        return [f"Not finished: these schemes are not double-checked yet: {', '.join(pending)}"]
-    if not case.shortlist and case.finder_calls < 2:
+    if case.pending():
+        return [f"Not finished: these schemes are not double-checked yet: {', '.join(case.pending())}"]
+    if case.phase == "start" and not case.shortlist and case.finder_calls < 2:
         return ["Not finished: nothing was found, and only one kind of search was tried"]
+    if case.phase == "start" and not case.asked:
+        return ["Not finished: call ask_user"]
     return []
 
 
-def manager(case, log=print):
+def _manager_task(case, reason=""):
+    done = []
+    if case.profile:
+        done.append("Profile")
+    if case.finder_calls:
+        done.append("Finder")
+    if case.first:
+        done.append("Rule")
+    if case.reports:
+        done.append("Skeptic")
+    if case.asked:
+        done.append("ask_user")
+    open_ = not_finished(case) or ["nothing"]
+    return (f"{case.task()}\n\n{_profile_text(case)}\n\nDone: {', '.join(done) or 'nothing'}\n"
+            f"Still open: {'; '.join(open_)}" + (f"\nReason: {reason}" if reason else ""))
+
+
+def manager(case, log=print, reason=""):
+    if _late(case):
+        return None
+
     return run_agent(
-        role="Manager agent", goal="Get the user a correct and proven answer.", uses="call_finder, call_rule, call_skeptic",
+        role="Manager agent", goal="Get the user a correct and proven answer.",
+        uses="call_profile, call_finder, call_rule, call_skeptic, ask_user",
         limits=f"{MANAGER_TURNS} turns", report="finished true, only when the work is finished", skill_name="manager",
-        task=f"{case.task()}\n\nIn the team today: Finder, Rule and Skeptic. Questions for the user are collected for later, so do not wait for answers.",
-        tools=[CALL_FINDER, CALL_RULE, CALL_SKEPTIC, MANAGER_REPORT],
-        do={"call_finder": lambda reason: finder(case, reason, lambda x: log("  " + x)),
-            "call_rule": lambda slugs: check_schemes(case, slugs, lambda x: log("  " + x)),
-            "call_skeptic": lambda slugs: double_check_schemes(case, slugs, lambda x: log("  " + x))},
-        check=lambda r: (["The work is not finished"] if not r.get("finished") else []) + not_finished(case),
+        task=_manager_task(case, reason),
+        tools=[CALL_PROFILE, CALL_FINDER, CALL_RULE, CALL_SKEPTIC, ASK_USER, MANAGER_REPORT],
+        do={"call_profile": lambda: call_profile(case, lambda x: log("  " + x)),
+            "call_finder": lambda reason: finder(case, reason, lambda x: log("  " + x)),
+            "call_rule": lambda slugs: call_rule(case, slugs, lambda x: log("  " + x)),
+            "call_skeptic": lambda slugs: call_skeptic(case, slugs, lambda x: log("  " + x)),
+            "ask_user": lambda: ask_user(case, lambda x: log("  " + x))},
+        check=lambda r: (["The work is not finished"] if not r.get("finished") else []) + (
+            [] if case.status == "questions" else not_finished(case)),
         max_turns=MANAGER_TURNS, log=log)
 
 
-def answer(message, tab="General", details="", log=print):
-    """One question from start to end."""
+def _safety_start(case, log):
+    log("  [code] safety net: finishing the work in the normal order")
+    if not case.profile:
+        _try(lambda: call_profile(case, log), log)
+    if not case.shortlist:
+        _try(lambda: finder(case, "first_search", log), log)
+    if not case.shortlist:
+        _try(lambda: finder(case, "try_other_words", log), log)
+    if case.waiting():
+        _try(lambda: call_rule(case, case.waiting(), log), log)
+    if case.pending():
+        _try(lambda: call_skeptic(case, case.pending(), log), log)
+    if not case.asked:
+        _try(lambda: ask_user(case, log), log)
+
+
+def _safety_finish(case, log):
+    log("  [code] safety net: finishing the work in the normal order")
+    if not case.new_facts_done:
+        _try(lambda: finder(case, "new_facts", log), log)
+    if case.waiting():
+        _try(lambda: call_rule(case, case.waiting(), log), log)
+    if case.pending():
+        _try(lambda: call_skeptic(case, case.pending(), log), log)
+
+
+def _fill_unchecked(case):
+    for slug in list(case.shortlist):
+        if slug not in case.first:
+            case.first[slug] = None
+        if slug not in case.reports:
+            case.reports[slug] = None
+
+
+def start(message, tab="General", details="", log=print):
     case = Case(message, tab, details)
-    first = front_desk(case, log) or {"action": "pass", "part": "", "other_tab": "", "to_user": ""}
-    if first["action"] != "pass":
-        return {"kind": first["action"], "to_user": first["to_user"], "other_tab": first["other_tab"], "case": case}
-    case.part = first["part"]
+    case.deadline = time.time() + LIMIT
+    first = _try(lambda: front_desk(case, log), log) or {"action": "pass", "part": "", "other_tab": "", "to_user": ""}
+    case.to_user, case.other_tab = first.get("to_user") or "", first.get("other_tab") or ""
+    if first.get("action") != "pass":
+        case.status = first["action"]
+        return case
+    case.part = first.get("part") or ""
     try:
         done = manager(case, log)
     except Exception as e:
         log(f"  [code] the Manager stopped: {e}")
         done = None
-    if not done:
-        log("  [code] safety net: finishing the work in the normal order")
-        if not case.shortlist:
-            finder(case, "first_search", log)
-        if case.waiting():
-            check_schemes(case, case.waiting(), log)
-        pending = [s for s in case.checked if s not in case.double_checked]
-        if pending:
-            double_check_schemes(case, pending, log)
-    return {"kind": "schemes", "to_user": first["to_user"], "other_tab": first["other_tab"], "case": case}
+    if case.status == "questions":
+        return case
+    if not done or not_finished(case):
+        _safety_start(case, log)
+    _fill_unchecked(case)
+    if case.asked and (case.questions["details"] or case.questions["papers"]):
+        case.status = "questions"
+    else:
+        if not case.asked:
+            _try(lambda: ask_user(case, log), log)
+        case.status = "results" if not (case.questions["details"] or case.questions["papers"]) else "questions"
+    return case
+
+
+def _paper_map(case, paper_answers):
+    paper_answers = paper_answers or {}
+    groups = paper_answers.get("groups") if isinstance(paper_answers, dict) else paper_answers
+    words = paper_answers.get("words") if isinstance(paper_answers, dict) else {}
+    out = {}
+    for i, group in enumerate(case.questions.get("papers") or []):
+        answer = groups[i] if isinstance(groups, list) and i < len(groups) else (groups or {}).get(str(i), "")
+        for item in group.get("words") or []:
+            out[item["id"]] = (words or {}).get(item["id"], answer)
+    out.update(words or {})
+    return out
+
+
+def _apply_case(case, rule_map, paper_map):
+    for slug, report in list(case.reports.items()):
+        if not report:
+            continue
+        rules = {rid.split(":", 1)[1]: ans for rid, ans in rule_map.items() if rid.startswith(slug + ":")}
+        papers = {pid.split(":", 1)[1]: ans for pid, ans in paper_map.items() if pid.startswith(slug + ":")}
+        case.reports[slug] = apply_answers(report, rules, papers)
+
+
+def _copy_papers(case, paper_map):
+    known = {}
+    for slug, report in case.reports.items():
+        if not report:
+            continue
+        for paper in report.get("papers") or []:
+            key = ((paper.get("about") or ""), (paper.get("words") or ""))
+            ans = paper_map.get(f"{slug}:{paper['id']}")
+            if ans:
+                known[key] = ans
+    for slug, report in case.reports.items():
+        if not report:
+            continue
+        papers = {}
+        for paper in report.get("papers") or []:
+            key = ((paper.get("about") or ""), (paper.get("words") or ""))
+            if paper.get("mark") == "needed" and key in known:
+                papers[paper["id"]] = known[key]
+        if papers:
+            case.reports[slug] = apply_answers(report, {}, papers)
+
+
+def finish(case, detail_answers_in, paper_answers, log=print):
+    case.deadline = time.time() + LIMIT
+    case.phase = "finish"
+    rule_map = {}
+    for i, detail in enumerate(case.questions.get("details") or []):
+        answer = detail_answers_in[i] if isinstance(detail_answers_in, list) and i < len(detail_answers_in) else (
+            (detail_answers_in or {}).get(str(i), "not_known") if isinstance(detail_answers_in, dict) else "not_known")
+        rule_map.update(detail_answers(detail, answer))
+        case.answered.append({"question": detail.get("ask") or "", "answer": answer})
+    paper_map = _paper_map(case, paper_answers)
+    for group in case.questions.get("papers") or []:
+        case.answered.append({"question": group.get("label") or "", "answer": paper_map.get((group.get("ids") or [""])[0], "")})
+    _apply_case(case, rule_map, paper_map)
+    case.rejected = sum(1 for s in case.shortlist if case.result(s) == "not_eligible")
+    try:
+        done = manager(case, log, reason="new answers came")
+    except Exception as e:
+        log(f"  [code] the Manager stopped: {e}")
+        done = None
+    if not done or not_finished(case):
+        _safety_finish(case, log)
+    _copy_papers(case, paper_map)
+    _fill_unchecked(case)
+    case.status = "results"
+    return case
+
+
+def results(case):
+    rows = []
+    for slug in case.shortlist:
+        report = case.reports.get(slug) or {"rules": [], "papers": [], "result": "not_confirmed"}
+        scheme = SCHEMES.get(slug) or {}
+        rows.append({
+            "slug": slug, "name": scheme.get("name") or slug, "state": scheme.get("state") or "",
+            "result": case.result(slug),
+            "rules": [{"words": r.get("words"), "mark": r.get("mark"), "facts": r.get("facts") or [], "why": r.get("why") or ""}
+                      for r in report.get("rules") or []],
+            "papers": report.get("papers") or [],
+            "check": [r.get("words") for r in report.get("rules") or [] if r.get("mark") == "unknown"],
+        })
+    rows.sort(key=lambda r: ORDER.index(r["result"]) if r["result"] in ORDER else 9)
+    return rows
+
+
+def answer(message, tab="General", details="", log=print):
+    """Old entry: start only."""
+    case = start(message, tab, details, log)
+    return {"kind": case.status, "to_user": case.to_user, "other_tab": case.other_tab, "case": case}
