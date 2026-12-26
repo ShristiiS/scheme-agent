@@ -61,3 +61,13 @@ description: Proves whether a person meets each rule and paper of a scheme.
 37. not_confirmed: no fail, but a rule or paper is unknown.
 38. can_be_eligible: nothing is unknown, but a rule is fixable or a paper is missing.
 39. eligible: every rule passes and every needed paper is ready.
+
+## J. Proof
+40. The scheme's lines are numbered: E for eligibility, B for benefits, P for papers. The user's facts are numbered F. Use these numbers.
+41. For every pass, fail, fixable, have or missing, give the F numbers that prove it. If no fact proves it, the mark is unknown.
+42. Before you write a question, read the facts again. If they already answer it, mark the rule and do not ask.
+43. One line can hold several rules. List each one separately, with the same line number.
+44. Every E line and P line must be in your report, or in left_out with a reason.
+45. If a limit is only for an extra benefit, it does not decide who can get the scheme. Leave it out.
+    Real: a loan is open to all sanitation workers, but only families up to 4.5 lakh get the interest back.
+46. If you are asked to look again, read the scheme's words and the facts from the start. Do not simply agree, and do not simply defend your first mark.

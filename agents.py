@@ -1,5 +1,5 @@
 """The engine that runs an agent, and the Rule agent."""
-import json, os, re, sys, time, urllib.error, urllib.request
+import json, os, re, sys, threading, time, urllib.error, urllib.request
 from schemes import read_scheme
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -8,6 +8,7 @@ API = "https://api.anthropic.com/v1/messages"
 MODEL = "claude-haiku-5-5"
 PRICE_IN, PRICE_OUT = 0.10 / 1e6, 0.50 / 1e6  # dollars per token
 spent = {"in": 0, "out": 0, "cost": 0.0}
+_count = threading.Lock()
 
 
 def api_key():
@@ -39,9 +40,10 @@ def ask_ai(system, messages, tools):
             reply = json.load(urllib.request.urlopen(urllib.request.Request(API, body, headers), timeout=120))
             u = reply["usage"]
             new, saved = u.get("cache_creation_input_tokens") or 0, u.get("cache_read_input_tokens") or 0
-            spent["in"] += u["input_tokens"] + new + saved
-            spent["out"] += u["output_tokens"]
-            spent["cost"] += (u["input_tokens"] + new * 1.25 + saved * 0.1) * PRICE_IN + u["output_tokens"] * PRICE_OUT
+            with _count:
+                spent["in"] += u["input_tokens"] + new + saved
+                spent["out"] += u["output_tokens"]
+                spent["cost"] += (u["input_tokens"] + new * 1.25 + saved * 0.1) * PRICE_IN + u["output_tokens"] * PRICE_OUT
             return reply
         except urllib.error.HTTPError as e:
             message = e.read().decode("utf-8", "replace")
@@ -120,15 +122,21 @@ CALCULATOR = {"name": "calculator", "description": "Compare a number exactly. Wr
 
 # ---------------------------------------------------------------- Rule agent
 RESULTS = ["eligible", "can_be_eligible", "not_confirmed", "not_eligible"]
+PROOF = ("pass", "fail", "fixable", "have", "missing")
+RULE_MARKS = ("pass", "fail", "fixable", "unknown")
+PAPER_MARKS = ("have", "missing", "unknown", "not_needed")
+STOP = ("Rs.", "No.", "Dr.", "Mr.", "Mrs.")
 
 
 def _item(words, marks):
     return {"type": "array", "items": {"type": "object", "properties": {
+        "line": {"type": "string", "description": "the line number, such as E1 or P1"},
         "words": {"type": "string", "description": words}, "mark": {"type": "string", "enum": marks},
+        "facts": {"type": "array", "items": {"type": "string"}, "description": "the F numbers that prove this mark"},
         "about": {"type": "string", "description": "which person this is about"},
         "why": {"type": "string", "description": "the detail that decided it, in 12 words or less"},
         "question": {"type": "string", "description": "when unknown: a short Yes/No question for the user. Otherwise leave it empty"}},
-        "required": ["words", "mark", "about", "why", "question"]}}
+        "required": ["line", "words", "mark", "facts", "about", "why", "question"]}}
 
 
 RULE_REPORT = {"name": "report", "description": "Give your final result for this scheme.", "input_schema": {
@@ -138,8 +146,31 @@ RULE_REPORT = {"name": "report", "description": "Give your final result for this
         "clues": {"type": "array", "description": "usually empty", "items": {"type": "object", "properties": {
             "kind": {"type": "string", "enum": ["paper", "elsewhere"]},
             "words": {"type": "string", "description": "exact words from the scheme"}}, "required": ["kind", "words"]}},
+        "left_out": {"type": "array", "items": {"type": "object", "properties": {
+            "line": {"type": "string"}, "reason": {"type": "string"}}, "required": ["line", "reason"]}},
         "result": {"type": "string", "enum": RESULTS}},
-    "required": ["rules", "papers", "clues", "result"]}}
+    "required": ["rules", "papers", "clues", "left_out", "result"]}}
+
+MARK = {"type": "object", "properties": {
+    "id": {"type": "string"}, "real_rule": {"type": "boolean"},
+    "mark": {"type": "string", "enum": list(RULE_MARKS + PAPER_MARKS)},
+    "facts": {"type": "array", "items": {"type": "string"}},
+    "why": {"type": "string"}, "question": {"type": "string"}},
+    "required": ["id", "real_rule", "mark", "facts", "why", "question"]}
+AGAIN_REPORT = {"name": "report", "description": "Give your mark for each disputed item.", "input_schema": {
+    "type": "object", "properties": {"items": {"type": "array", "items": MARK}}, "required": ["items"]}}
+SKEPTIC_REPORT = {"name": "report", "description": "Give your own marks, any missed items, and any conflict.", "input_schema": {
+    "type": "object", "properties": {
+        "marks": {"type": "array", "items": MARK},
+        "missed": {"type": "array", "items": {"type": "object", "properties": {
+            "line": {"type": "string"}, "words": {"type": "string"},
+            "kind": {"type": "string", "enum": ["rule", "paper"]},
+            "mark": {"type": "string", "enum": list(RULE_MARKS + PAPER_MARKS)},
+            "facts": {"type": "array", "items": {"type": "string"}},
+            "why": {"type": "string"}, "question": {"type": "string"}},
+            "required": ["line", "words", "kind", "mark", "facts", "why", "question"]}},
+        "conflict": {"type": "string"}},
+    "required": ["marks", "missed", "conflict"]}}
 
 
 def _plain(text):
@@ -156,18 +187,122 @@ def right_result(report):
     return "can_be_eligible" if "fixable" in rules or "missing" in papers else "eligible"
 
 
-def check_rule_report(report, scheme):
+def number_facts(people):
+    """Split the user's words into numbered facts. Never change the words."""
+    facts, buf, i = [], [], 0
+    text = people or ""
+    while i < len(text):
+        ch = text[i]
+        if ch == "\n":
+            piece = "".join(buf).strip()
+            if piece:
+                facts.append(piece)
+            buf = []
+            i += 1
+            continue
+        buf.append(ch)
+        sofar = "".join(buf)
+        split = ch == "।"
+        if ch in ".?!":
+            abbrev = ch == "." and any(sofar.endswith(a) for a in STOP)
+            inside = ch == "." and i > 0 and i + 1 < len(text) and text[i - 1].isdigit() and text[i + 1].isdigit()
+            split = not abbrev and not inside
+        if split:
+            piece = sofar.strip()
+            if piece:
+                facts.append(piece)
+            buf = []
+        i += 1
+    piece = "".join(buf).strip()
+    if piece:
+        facts.append(piece)
+    return {f"F{n}": fact for n, fact in enumerate(facts, 1)}
+
+
+def number_scheme(slug):
+    scheme = read_scheme(slug)
+    if "error" in scheme:
+        return scheme
+    out = dict(scheme)
+    for key, prefix in (("eligibility", "E"), ("benefits", "B"), ("papers", "P")):
+        lines = [line.strip() for line in (scheme[key] or "").splitlines() if line.strip()]
+        out[key] = {f"{prefix}{n}": line for n, line in enumerate(lines, 1)}
+    return out
+
+
+def _scheme_lines(scheme):
+    lines = {}
+    for key in ("eligibility", "benefits", "papers"):
+        value = scheme[key]
+        if isinstance(value, dict):
+            lines.update(value)
+    return lines
+
+
+def _scheme_text(scheme, how=True):
+    parts = [scheme.get("name") or "", scheme.get("about") or ""]
+    for key in ("eligibility", "benefits", "papers"):
+        value = scheme[key]
+        parts.append(" ".join(value.values()) if isinstance(value, dict) else (value or ""))
+    if how:
+        parts.append(scheme.get("how_to_apply") or "")
+    return " ".join(parts)
+
+
+def _facts_text(facts):
+    return "\n".join(f"{k}: {v}" for k, v in facts.items()) or "(none)"
+
+
+def _clean_fact(value):
+    """'F1: some text' becomes 'F1'."""
+    return str(value).split(":", 1)[0].strip()
+
+
+def _clean_facts(item):
+    item["facts"] = [_clean_fact(f) for f in item.get("facts") or []]
+
+
+def _bad_facts(item, facts):
+    _clean_facts(item)
+    problems = [f"This fact number does not exist: {f}" for f in item.get("facts") or [] if f not in facts]
+    if item.get("mark") in PROOF and not item.get("facts"):
+        problems.append(f"This mark needs the F numbers that prove it: {item.get('words') or item.get('id')}")
+    return problems
+
+
+def _wrong_kind(kind, mark):
+    if kind == "rule" and mark not in RULE_MARKS:
+        return True
+    if kind == "paper" and mark not in PAPER_MARKS:
+        return True
+    return False
+
+
+def check_rule_report(report, scheme, facts):
     """Code's lock: no invented rules, and unknown can never become eligible."""
-    problems = [f"'{k}' is missing" for k in ("rules", "papers", "clues", "result") if k not in report]
+    problems = [f"'{k}' is missing" for k in ("rules", "papers", "clues", "left_out", "result") if k not in report]
     if problems:
         return problems
-    whole = _plain(" ".join(scheme[k] for k in ("eligibility", "benefits", "papers", "how_to_apply")))
+    whole = _plain(" ".join(
+        (" ".join(scheme[k].values()) if isinstance(scheme[k], dict) else (scheme[k] or ""))
+        for k in ("eligibility", "benefits", "papers", "how_to_apply")))
+    lines = _scheme_lines(scheme)
     failed = any(r["mark"] == "fail" for r in report["rules"])
     for x in report["rules"] + report["papers"] + report["clues"]:
         if not _plain(x["words"]) or _plain(x["words"]) not in whole:
             problems.append(f"These words are not in the scheme, copy them exactly: {x['words']}")
         if x.get("mark") == "unknown" and not x.get("question") and not failed:
             problems.append(f"Marked unknown but there is no question: {x['words']}")
+    for x in report["rules"] + report["papers"]:
+        if x.get("line") not in lines:
+            problems.append(f"The line number does not exist: {x.get('line')}")
+        elif _plain(x["words"]) not in _plain(lines[x["line"]]):
+            problems.append(f"These words are not inside {x['line']}: {x['words']}")
+        problems += _bad_facts(x, facts)
+    used = {x.get("line") for x in report["rules"] + report["papers"]} | {x.get("line") for x in report["left_out"]}
+    for line in list(scheme["eligibility"]) + list(scheme["papers"]):
+        if line not in used:
+            problems.append(f"{line} is neither in the report nor in left_out")
     if scheme["eligibility"] and not report["rules"]:
         problems.append("The scheme has rules but you listed none")
     if scheme["papers"] and not report["papers"]:
@@ -178,13 +313,263 @@ def check_rule_report(report, scheme):
 
 
 def rule_agent(slug, people, log=print):
-    scheme = read_scheme(slug)
+    scheme = number_scheme(slug)
     if "error" in scheme:
         return None
+    facts = number_facts(people)
     return run_agent(
         role="Rule agent", goal="Prove whether this person meets each rule and paper.",
         uses="read_scheme, calculator", limits="6 turns for this scheme",
-        report="the result for each rule and paper with its exact words, any clues, and the final result",
-        skill_name="rule", task=f"Scheme to check: {slug}\n\nWhat we know about the people:\n{people}",
-        tools=[READ, CALCULATOR, RULE_REPORT], do={"read_scheme": read_scheme, "calculator": calculator},
-        check=lambda r: check_rule_report(r, scheme), max_turns=6, log=log)
+        report="the result for each rule and paper with its exact words, line, facts, any clues, left_out, and the final result",
+        skill_name="rule",
+        task=f"Scheme to check: {slug}\n\nWhat we know about the people:\n{_facts_text(facts)}",
+        tools=[READ, CALCULATOR, RULE_REPORT], do={"read_scheme": number_scheme, "calculator": calculator},
+        check=lambda r: check_rule_report(r, scheme, facts), max_turns=6, log=log)
+
+
+def look_again(slug, people, disputes, log=print):
+    scheme = number_scheme(slug)
+    if "error" in scheme:
+        return None
+    facts = number_facts(people)
+    kinds = {d["id"]: d["kind"] for d in disputes}
+    lines = []
+    for d in disputes:
+        lines.append(
+            f"id: {d['id']}\nline: {d['line']}\nwords: {d['words']}\n"
+            f"Rule mark: {d.get('rule_mark') or '(none)'}\nSkeptic mark: {d.get('skeptic_mark') or '(none)'}\n"
+            f"Rule facts: {', '.join(d.get('rule_facts') or []) or '(none)'}\n"
+            f"Skeptic facts: {', '.join(d.get('skeptic_facts') or []) or '(none)'}")
+    wanted = set(kinds)
+
+    def check(r):
+        problems, seen = [], set()
+        for x in r.get("items") or []:
+            if kinds.get(x.get("id")) == "paper":
+                x["real_rule"] = True
+            if x.get("id") not in wanted:
+                problems.append(f"This id is not in the disputes: {x.get('id')}")
+            seen.add(x.get("id"))
+            problems += _bad_facts(x, facts)
+            if _wrong_kind(kinds.get(x.get("id")), x.get("mark")):
+                problems.append(f"This mark is the wrong kind for {x.get('id')}: {x.get('mark')}")
+            if x.get("mark") == "unknown" and not x.get("question"):
+                problems.append(f"Marked unknown but there is no question: {x.get('id')}")
+        for i in wanted:
+            if i not in seen:
+                problems.append(f"This dispute id is missing: {i}")
+        return problems
+
+    return run_agent(
+        role="Rule agent", goal="Look again at the disputed rules and papers, from the scheme and the facts.",
+        uses="read_scheme, calculator", limits="4 turns",
+        report="one entry per dispute id, with real_rule, mark, facts, why and question",
+        skill_name="rule",
+        task=f"Scheme to check: {slug}\n\nWhat we know about the people:\n{_facts_text(facts)}\n\nLook again only at these disputed items:\n\n"
+             + "\n\n".join(lines),
+        tools=[READ, CALCULATOR, AGAIN_REPORT], do={"read_scheme": number_scheme, "calculator": calculator},
+        check=check, max_turns=4, log=log)
+
+
+def skeptic_agent(slug, people, items, log=print):
+    scheme = number_scheme(slug)
+    if "error" in scheme:
+        return None
+    facts = number_facts(people)
+    kinds = {x["id"]: x["kind"] for x in items}
+    listed = "\n".join(f"id: {x['id']}  line: {x['line']}  kind: {x['kind']}  words: {x['words']}" for x in items)
+    lines = _scheme_lines(scheme)
+    named = _plain(_scheme_text(scheme, how=True))
+
+    def check(r):
+        problems, seen = [], set()
+        for x in r.get("marks") or []:
+            if kinds.get(x.get("id")) == "paper":
+                x["real_rule"] = True
+            if x.get("id") not in kinds:
+                problems.append(f"This id is not in the list: {x.get('id')}")
+            seen.add(x.get("id"))
+            problems += _bad_facts(x, facts)
+            if _wrong_kind(kinds.get(x.get("id")), x.get("mark")):
+                problems.append(f"This mark is the wrong kind for {x.get('id')}: {x.get('mark')}")
+            if x.get("real_rule") and x.get("mark") == "unknown" and not x.get("question"):
+                problems.append(f"Marked unknown but there is no question: {x.get('id')}")
+        for i in kinds:
+            if i not in seen:
+                problems.append(f"This id is missing: {i}")
+        for x in r.get("missed") or []:
+            if x.get("kind") == "paper":
+                x["real_rule"] = True
+            if x.get("line") not in lines:
+                problems.append(f"The line number does not exist: {x.get('line')}")
+            elif not _plain(x.get("words") or "") or _plain(x["words"]) not in _plain(lines[x["line"]]):
+                problems.append(f"These missed words are not inside {x.get('line')}: {x.get('words')}")
+            problems += _bad_facts(x, facts)
+            if _wrong_kind(x.get("kind"), x.get("mark")):
+                problems.append(f"This mark is the wrong kind for a {x.get('kind')}: {x.get('mark')}")
+            if x.get("mark") == "unknown" and not x.get("question"):
+                problems.append(f"Marked unknown but there is no question: {x.get('words')}")
+        conflict = (r.get("conflict") or "").strip()
+        if conflict and _plain(conflict) not in named:
+            problems.append("The conflict words are not in the scheme's name or text")
+        return problems
+
+    return run_agent(
+        role="Skeptic agent", goal="Mark every listed rule and paper yourself, from the scheme and the facts.",
+        uses="read_scheme, calculator", limits="6 turns for this scheme",
+        report="your marks for each id, any missed rules or papers, and any conflict",
+        skill_name="skeptic",
+        task=f"Scheme to check: {slug}\n\nWhat we know about the people:\n{_facts_text(facts)}\n\n"
+             f"Mark these rules and papers. They have no marks yet:\n{listed or '(none)'}",
+        tools=[READ, CALCULATOR, SKEPTIC_REPORT], do={"read_scheme": number_scheme, "calculator": calculator},
+        check=check, max_turns=6, log=log)
+
+
+def compare(report, skeptic):
+    """Items where the marks differ, where real_rule is false, or that the Skeptic found missing."""
+    by_id = {}
+    for x in report.get("rules") or []:
+        by_id[x["id"]] = {**x, "kind": "rule"}
+    for x in report.get("papers") or []:
+        by_id[x["id"]] = {**x, "kind": "paper"}
+    disputes = []
+    for m in skeptic.get("marks") or []:
+        item = by_id.get(m["id"])
+        if not item:
+            continue
+        if m["mark"] != item["mark"] or not m.get("real_rule"):
+            disputes.append({
+                "id": m["id"], "line": item.get("line", ""), "words": item["words"], "kind": item["kind"],
+                "rule_mark": item["mark"], "skeptic_mark": m["mark"],
+                "rule_facts": item.get("facts") or [], "skeptic_facts": m.get("facts") or [],
+                "rule_real": True, "skeptic_real": m.get("real_rule"),
+                "rule_question": item.get("question") or "", "skeptic_question": m.get("question") or "",
+                "rule_why": item.get("why") or "", "skeptic_why": m.get("why") or "", "missed": False})
+    for n, m in enumerate(skeptic.get("missed") or [], 1):
+        disputes.append({
+            "id": f"M{n}", "line": m.get("line", ""), "words": m["words"], "kind": m["kind"],
+            "rule_mark": "", "skeptic_mark": m["mark"],
+            "rule_facts": [], "skeptic_facts": m.get("facts") or [],
+            "rule_real": True, "skeptic_real": True,
+            "rule_question": "", "skeptic_question": m.get("question") or "",
+            "rule_why": "", "skeptic_why": m.get("why") or "", "missed": True,
+            "about": "", "mark": m["mark"], "facts": m.get("facts") or [], "why": m.get("why") or "",
+            "question": m.get("question") or ""})
+    return disputes
+
+
+def _ask(words, *questions):
+    for q in questions:
+        if q:
+            return q
+    return f"Can you confirm this: {words}?"
+
+
+def double_check(slug, people, report, log=print):
+    report = {"rules": [dict(x) for x in report.get("rules") or []],
+              "papers": [dict(x) for x in report.get("papers") or []],
+              "clues": list(report.get("clues") or []),
+              "left_out": list(report.get("left_out") or []),
+              "result": report.get("result")}
+    for n, x in enumerate(report["rules"], 1):
+        x["id"] = f"R{n}"
+    for n, x in enumerate(report["papers"], 1):
+        x["id"] = f"P{n}"
+    items = [{"id": x["id"], "line": x.get("line", ""), "words": x["words"], "kind": "rule"} for x in report["rules"]]
+    items += [{"id": x["id"], "line": x.get("line", ""), "words": x["words"], "kind": "paper"} for x in report["papers"]]
+    skeptic = skeptic_agent(slug, people, items, log)
+    if not skeptic:
+        for x in report["rules"] + report["papers"]:
+            if x["mark"] in PROOF:
+                x["mark"] = "unknown"
+                if not x.get("question"):
+                    x["question"] = _ask(x["words"])
+        report["result"] = right_result(report)
+        return report
+
+    disputes = compare(report, skeptic)
+    first = list(disputes)
+    sk = {m["id"]: m for m in skeptic["marks"]}
+    agreed_fail = any(r["mark"] == "fail" and sk.get(r["id"], {}).get("mark") == "fail" and sk.get(r["id"], {}).get("real_rule")
+                      for r in report["rules"])
+    now = {d["id"]: {"mark": d["rule_mark"], "facts": d["rule_facts"], "why": d["rule_why"],
+                     "question": d["rule_question"], "real_rule": True} for d in disputes}
+    if not agreed_fail:
+        for _ in range(2):
+            if not disputes:
+                break
+            again = look_again(slug, people, disputes, log)
+            if not again:
+                break
+            got = {x["id"]: x for x in again["items"]}
+            now.update(got)
+            nxt = []
+            for d in disputes:
+                a, s_mark, s_real = got.get(d["id"]), d["skeptic_mark"], d["skeptic_real"]
+                if not a:
+                    nxt.append(d)
+                    continue
+                if a["mark"] != s_mark or bool(a.get("real_rule")) != bool(s_real):
+                    nxt.append({**d, "rule_mark": a["mark"], "rule_facts": a.get("facts") or [],
+                                "rule_question": a.get("question") or "", "rule_why": a.get("why") or "",
+                                "rule_real": a.get("real_rule")})
+            disputes = nxt
+
+    def decide(d):
+        a = now.get(d["id"]) or {}
+        rule_mark, skeptic_mark = a.get("mark") or d["rule_mark"], d["skeptic_mark"]
+        rule_real, skeptic_real = a.get("real_rule", True), d["skeptic_real"]
+        if rule_real is False and skeptic_real is False:
+            return None
+        if rule_mark and rule_mark == skeptic_mark:
+            return {"mark": rule_mark, "facts": a.get("facts") or d["rule_facts"],
+                    "why": a.get("why") or d["rule_why"], "question": a.get("question") or d["rule_question"],
+                    "real_rule": rule_real}
+        return {"mark": "unknown", "facts": [], "why": a.get("why") or d["skeptic_why"] or d["rule_why"],
+                "question": _ask(d["words"], a.get("question"), d["skeptic_question"], d["rule_question"]),
+                "real_rule": True}
+
+    keep_r, keep_p = [], []
+    decided = {d["id"]: decide(d) for d in first if not d["missed"]}
+    for x in report["rules"]:
+        if x["id"] in decided:
+            choice = decided[x["id"]]
+            if choice is None:
+                continue
+            x.update(choice)
+        keep_r.append(x)
+    for x in report["papers"]:
+        if x["id"] in decided:
+            choice = decided[x["id"]]
+            if choice is None:
+                continue
+            x.update(choice)
+        keep_p.append(x)
+    report["rules"], report["papers"] = keep_r, keep_p
+    for d in first:
+        if not d["missed"]:
+            continue
+        choice = decide(d)
+        if choice is None:
+            continue
+        item = {"line": d["line"], "words": d["words"], "about": "", **choice}
+        (report["rules"] if d["kind"] == "rule" else report["papers"]).append(item)
+
+    conflict = (skeptic.get("conflict") or "").strip()
+    if conflict:
+        report["clues"].append({"kind": "conflict", "words": conflict})
+    report["result"] = right_result(report)
+    if any(r["mark"] == "fail" for r in report["rules"]):
+        for x in report["rules"] + report["papers"]:
+            x["question"] = ""
+    if conflict and report["result"] in ("eligible", "can_be_eligible"):
+        report["result"] = "not_confirmed"
+
+    final = {x["id"]: x["mark"] for x in report["rules"] + report["papers"] if x.get("id")}
+    for d in first:
+        if d["missed"]:
+            end = next((x["mark"] for x in report["rules"] + report["papers"] if x["words"] == d["words"] and x.get("line") == d["line"]), "removed")
+        else:
+            end = final.get(d["id"], "removed")
+        log(f"  [code] dispute: {d['words'][:80]} | Rule: {d['rule_mark'] or '(none)'} | Skeptic: {d['skeptic_mark']} | final: {end}")
+    return report

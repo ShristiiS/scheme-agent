@@ -5,3 +5,4 @@ setup*.py
 fix*.py
 check.py
 test_key.py
+test_*.py
