@@ -270,6 +270,13 @@ def _bad_facts(item, facts):
     return problems
 
 
+def _rule_not_needed(item, kind):
+    """A rule marked not_needed is not a real rule. Code fixes it and does not send the report back."""
+    if kind == "rule" and item.get("mark") == "not_needed":
+        item["real_rule"] = False
+        item["mark"] = "unknown"
+
+
 def _wrong_kind(kind, mark):
     if kind == "rule" and mark not in RULE_MARKS:
         return True
@@ -347,13 +354,14 @@ def look_again(slug, people, disputes, log=print):
         for x in r.get("items") or []:
             if kinds.get(x.get("id")) == "paper":
                 x["real_rule"] = True
+            _rule_not_needed(x, kinds.get(x.get("id")))
             if x.get("id") not in wanted:
                 problems.append(f"This id is not in the disputes: {x.get('id')}")
             seen.add(x.get("id"))
             problems += _bad_facts(x, facts)
             if _wrong_kind(kinds.get(x.get("id")), x.get("mark")):
                 problems.append(f"This mark is the wrong kind for {x.get('id')}: {x.get('mark')}")
-            if x.get("mark") == "unknown" and not x.get("question"):
+            if x.get("real_rule") is not False and x.get("mark") == "unknown" and not x.get("question"):
                 problems.append(f"Marked unknown but there is no question: {x.get('id')}")
         for i in wanted:
             if i not in seen:
@@ -386,6 +394,7 @@ def skeptic_agent(slug, people, items, log=print):
         for x in r.get("marks") or []:
             if kinds.get(x.get("id")) == "paper":
                 x["real_rule"] = True
+            _rule_not_needed(x, kinds.get(x.get("id")))
             if x.get("id") not in kinds:
                 problems.append(f"This id is not in the list: {x.get('id')}")
             seen.add(x.get("id"))
@@ -400,6 +409,7 @@ def skeptic_agent(slug, people, items, log=print):
         for x in r.get("missed") or []:
             if x.get("kind") == "paper":
                 x["real_rule"] = True
+            _rule_not_needed(x, x.get("kind"))
             if x.get("line") not in lines:
                 problems.append(f"The line number does not exist: {x.get('line')}")
             elif not _plain(x.get("words") or "") or _plain(x["words"]) not in _plain(lines[x["line"]]):
@@ -407,11 +417,12 @@ def skeptic_agent(slug, people, items, log=print):
             problems += _bad_facts(x, facts)
             if _wrong_kind(x.get("kind"), x.get("mark")):
                 problems.append(f"This mark is the wrong kind for a {x.get('kind')}: {x.get('mark')}")
-            if x.get("mark") == "unknown" and not x.get("question"):
+            if x.get("real_rule") is not False and x.get("mark") == "unknown" and not x.get("question"):
                 problems.append(f"Marked unknown but there is no question: {x.get('words')}")
         conflict = (r.get("conflict") or "").strip()
         if conflict and _plain(conflict) not in named:
-            problems.append("The conflict words are not in the scheme's name or text")
+            log(f"  [code] dropped conflict words that are not exact: {conflict}")
+            r["conflict"] = ""
         return problems
 
     return run_agent(

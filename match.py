@@ -306,6 +306,8 @@ def mark_paper(card, facts):
         mark = "have"
     elif status == "ok" and _same(value, "no"):
         mark = "missing"
+    elif status == "ok" and _same(value, "not_for_me") and card.get("unsure"):
+        mark = "not_needed"
     else:
         mark = "unknown"
     if gate == "unknown" and mark != "have":
@@ -325,8 +327,9 @@ def _either_mark(marks):
     return "unknown"
 
 
-def _row(card, mark, used):
-    return {"id": card["id"], "line": card["line"], "words": card["words"], "mark": mark, "used": used}
+def _row(card, mark, used, unsure=None):
+    return {"id": card["id"], "line": card["line"], "words": card["words"], "mark": mark, "used": used,
+            "unsure": bool(card.get("unsure") if unsure is None else unsure)}
 
 
 def match(slug, rules, papers, facts):
@@ -339,7 +342,8 @@ def match(slug, rules, papers, facts):
         seen.add(key)
         group = [(c, m) for c, m in marked if c.get("either") == key]
         used = [w for _, m in group for w in m["used"]]
-        row = _row(card, _either_mark([m["mark"] for _, m in group]), used)
+        row = _row(card, _either_mark([m["mark"] for _, m in group]), used,
+                   any(c.get("unsure") for c, _ in group))
         row["words"] = " / ".join(c["words"] for c, _ in group)
         rows.append(row)
 
@@ -456,7 +460,8 @@ def questions(schemes, facts):
                                             "prefill": marked.get("prefill") or "", "slugs": [], "words": []})
             if sch["slug"] not in group["slugs"]:
                 group["slugs"].append(sch["slug"])
-            group["words"].append({"words": card.get("words") or "", "slug": sch["slug"]})
+            group["words"].append({"words": card.get("words") or "", "slug": sch["slug"],
+                                   "unsure": bool(card.get("unsure"))})
             if marked.get("prefill") == "yes" or (marked.get("prefill") == "no" and group["prefill"] != "yes"):
                 group["prefill"] = marked.get("prefill")
     detail_list = sorted(details.values(), key=lambda q: -len(q["slugs"]))[:5]

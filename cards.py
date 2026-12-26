@@ -38,7 +38,7 @@ NOTE = {"type": "object", "properties": {
     "words": {"type": "string", "description": "exact words from the scheme, copied"},
     "reason": {"type": "string", "description": "why, in 20 words or less"}},
     "required": ["words", "reason"]}
-FITS = {"type": "boolean", "description": "true when these cards together say exactly what the scheme says. false when they would change its meaning, for example when different people must follow different rules. Then code will not use the cards, and the scheme is read in full for each user. Being false is not a mistake."}
+FITS = {"type": "boolean", "description": "true when these cards together say exactly what the scheme says. false when they would change its meaning, for example when different people must follow different rules. Then code will not use the cards, and the scheme is read in full for each user. Being false is not a mistake. A rule or paper with no matching field is not a reason for false. Its card is other, and it is read later."}
 WHY_NOT = {"type": "string", "description": "when fits is false: why, in 20 words or less. Otherwise empty"}
 RULE_REPORT = {"name": "report", "description": "Give the cards for this scheme.", "input_schema": {
     "type": "object", "properties": {
@@ -402,7 +402,7 @@ def settle(rule_card, skeptic_card, kind):
         return {"id": rule_card.get("id"), "line": rule_card.get("line"), "words": words,
                 "who": rule_card.get("who") or skeptic_card.get("who") or "helped",
                 "field": "other", "test": "yes", "value": "", "value_2": "", "values": [],
-                "either": "", "only_if": [], "can_change": False, "extra": False, "kind": "rule"}
+                "either": "", "only_if": [], "can_change": False, "extra": False, "kind": "rule", "unsure": True}
     if (skeptic_card and not rule_card.get("not_a_card") and not skeptic_card.get("not_a_card")
             and _paper_accepts(rule_card) == _paper_accepts(skeptic_card)):
         # both agree on the paper: keep it, and use the safe choice only for the part that differs
@@ -410,10 +410,10 @@ def settle(rule_card, skeptic_card, kind):
         same_if = (rule_card.get("only_if") or []) == (skeptic_card.get("only_if") or [])
         return {**rule_card, "who": rule_card.get("who") if same_who else "family", "kind": "paper",
                 "bring_along": bool(rule_card.get("bring_along") and skeptic_card.get("bring_along")),
-                "only_if": (rule_card.get("only_if") or []) if same_if else []}
+                "only_if": (rule_card.get("only_if") or []) if same_if else [], "unsure": True}
     return {"id": rule_card.get("id"), "line": rule_card.get("line"), "words": words,
             "who": rule_card.get("who") or "helped", "accepts": ["other:" + words],
-            "bring_along": False, "only_if": [], "kind": "paper"}
+            "bring_along": False, "only_if": [], "kind": "paper", "unsure": True}
 
 
 def take_again(report, wanted):
@@ -446,9 +446,8 @@ def to_match_rule(card, n):
     out = {"id": card.get("id") or f"R{n}", "line": card["line"], "words": card["words"], "who": card["who"],
            "field": card["field"], "test": test, "value": value, "value_2": value_2,
            "either": card.get("either") or "", "only_if": card.get("only_if") or [],
-           "can_change": bool(card.get("can_change")), "extra": bool(card.get("extra"))}
-    if card.get("unsure"):
-        out["unsure"] = True
+           "can_change": bool(card.get("can_change")), "extra": bool(card.get("extra")),
+           "unsure": bool(card.get("unsure"))}
     return out
 
 
@@ -457,7 +456,8 @@ def to_match_paper(card, n):
     for kind in card.get("accepts") or []:
         accepts.append("other:" + card["words"] if kind == "other" else kind)
     return {"id": card.get("id") or f"P{n}", "line": card["line"], "words": card["words"], "who": card["who"],
-            "accepts": accepts, "bring_along": bool(card.get("bring_along")), "only_if": card.get("only_if") or []}
+            "accepts": accepts, "bring_along": bool(card.get("bring_along")), "only_if": card.get("only_if") or [],
+            "unsure": bool(card.get("unsure"))}
 
 
 def _rule_agent(scheme, log, task, report, turns, check):

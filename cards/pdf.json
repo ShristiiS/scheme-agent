@@ -1,37 +1,736 @@
 {
   "slug": "pdf",
   "hash": "c4a6886d6abf23c85f082400265d3fa35c7accd032976d818958c3e54c4f797d",
-  "fits": false,
-  "why_not": "R1 \"should be 35 years\" is ambiguous (exact or upper limit); R2 grade limit has no exact field; D7 \"for employed candidates\" condition has no matching field.",
-  "rules": [],
-  "papers": [],
+  "fits": true,
+  "why_not": "",
+  "rules": [
+    {
+      "id": "R1",
+      "line": "E1",
+      "words": "The applicant should complete a Bachelor’s and master’s degrees in science or engineering",
+      "who": "helped",
+      "field": "other",
+      "test": "is",
+      "value": "Bachelor’s and master’s degrees in science or engineering",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false,
+      "unsure": false
+    },
+    {
+      "id": "R3",
+      "line": "E1",
+      "words": "with first-class (60%) or equivalent grades at both levels",
+      "who": "helped",
+      "field": "other",
+      "test": "is",
+      "value": "first-class (60%) or equivalent grades at both Bachelor’s and master’s levels",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false,
+      "unsure": false
+    },
+    {
+      "id": "R4",
+      "line": "E2",
+      "words": "The applicant’s age should be 35 years.",
+      "who": "helped",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false,
+      "unsure": true
+    },
+    {
+      "id": "M1",
+      "line": "B2",
+      "words": "1. ₹58,000/- for candidates who have submitted their Ph.D. thesis but await the degree.",
+      "who": "helped",
+      "field": "other",
+      "test": "is",
+      "value": "submitted Ph.D. thesis but awaiting the degree",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": true,
+      "unsure": false
+    },
+    {
+      "id": "M2",
+      "line": "B3",
+      "words": "1. ₹61,000/- for candidates holding a Ph.D. degree.",
+      "who": "helped",
+      "field": "education_done",
+      "test": "is",
+      "value": "phd",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": true,
+      "unsure": false
+    },
+    {
+      "id": "M3",
+      "line": "B4",
+      "words": "1. ₹67,000/- for external applicants with a Ph.D. and at least two years of research experience.",
+      "who": "helped",
+      "field": "other",
+      "test": "is",
+      "value": "external applicant with a Ph.D. and at least two years of research experience",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": true,
+      "unsure": false
+    }
+  ],
+  "papers": [
+    {
+      "id": "D1",
+      "line": "P1",
+      "words": "Passport-size Photograph.",
+      "who": "helped",
+      "accepts": [
+        "other:Passport-size Photograph."
+      ],
+      "bring_along": true,
+      "only_if": [],
+      "unsure": false
+    },
+    {
+      "id": "D2",
+      "line": "P2",
+      "words": "Ph.D. Thesis Abstract.",
+      "who": "helped",
+      "accepts": [
+        "other:Ph.D. Thesis Abstract."
+      ],
+      "bring_along": false,
+      "only_if": [],
+      "unsure": false
+    },
+    {
+      "id": "D3",
+      "line": "P3",
+      "words": "List of Publications.",
+      "who": "helped",
+      "accepts": [
+        "other:List of Publications."
+      ],
+      "bring_along": false,
+      "only_if": [],
+      "unsure": false
+    },
+    {
+      "id": "D4",
+      "line": "P4",
+      "words": "Research Proposal (maximum of 2000 words).",
+      "who": "helped",
+      "accepts": [
+        "other:Research Proposal (maximum of 2000 words)."
+      ],
+      "bring_along": false,
+      "only_if": [],
+      "unsure": false
+    },
+    {
+      "id": "D5",
+      "line": "P5",
+      "words": "Detailed Bio-data (details of educational qualifications, age, work experience).",
+      "who": "helped",
+      "accepts": [
+        "other:Detailed Bio-data (details of educational qualifications, age, work experience)."
+      ],
+      "bring_along": false,
+      "only_if": [],
+      "unsure": false
+    },
+    {
+      "id": "D6",
+      "line": "P6",
+      "words": "Recommendation Letters from Referees.",
+      "who": "helped",
+      "accepts": [
+        "other:Recommendation Letters from Referees."
+      ],
+      "bring_along": false,
+      "only_if": [],
+      "unsure": false
+    },
+    {
+      "id": "D7",
+      "line": "P7",
+      "words": "No Objection Certificate (for employed candidates).",
+      "who": "helped",
+      "accepts": [
+        "other:No Objection Certificate (for employed candidates)."
+      ],
+      "bring_along": false,
+      "only_if": [],
+      "unsure": true
+    }
+  ],
   "left_out": [
     {
       "line": "B1",
-      "reason": "Monthly stipend amounts and tiers by academic status are what the scheme gives, not conditions for getting the scheme. The tier conditions (Ph.D. thesis submitted, Ph.D. held, Ph.D. plus two years research experience for external applicants) do not map to any field exactly."
+      "reason": "Monthly stipend amounts by academic status are what the scheme gives, not a card."
+    },
+    {
+      "line": "B2",
+      "reason": "Stipend amount for submitted-thesis candidates; what the scheme gives, not a card."
+    },
+    {
+      "line": "B3",
+      "reason": "Stipend amount for Ph.D. holders; what the scheme gives, not a card."
+    },
+    {
+      "line": "B4",
+      "reason": "Stipend amount tier for external applicants; the experience condition has no exact field, and the tier is a benefit amount."
     },
     {
       "line": "B5",
-      "reason": "One-time academic allowance and accommodation/HRA are benefits, not eligibility."
+      "reason": "One-time academic allowance and accommodation are what the scheme gives, not cards."
     },
     {
-      "line": "about: tenure of maximum two years",
-      "reason": "What the scheme gives (duration), not a card."
-    },
-    {
-      "line": "about: subject to annual progress reviews",
-      "reason": "Procedure after selection, not an eligibility rule."
-    },
-    {
-      "line": "about: competitive stipend, research opportunities",
-      "reason": "Benefits description, not a card."
-    },
-    {
-      "line": "for: Individual",
-      "reason": "Scheme metadata, not a rule for the applicant."
+      "line": "About / tenure",
+      "reason": "Maximum two-year tenure, annual progress reviews and scheme description are benefit terms or description, not eligibility or paper cards."
     }
   ],
   "conflict": [],
   "elsewhere": [],
-  "disputes": []
+  "disputes": [
+    {
+      "words": "The applicant should complete a Bachelor’s and master’s degrees in science or engineering",
+      "rule": {
+        "line": "E1",
+        "words": "The applicant should complete a Bachelor’s and master’s degrees in science or engineering",
+        "who": "helped",
+        "field": "other",
+        "test": "is",
+        "value": "Bachelor’s and master’s degrees in science or engineering",
+        "can_change": false,
+        "extra": false,
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "id": "R1",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R1",
+        "kind": "rule",
+        "line": "E1",
+        "words": "The applicant should complete a Bachelor’s and master’s degrees in science or engineering",
+        "who": "helped",
+        "not_a_card": false,
+        "field": "other",
+        "test": "yes",
+        "fits": true,
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": []
+      },
+      "final": {
+        "id": "R1",
+        "kind": "rule",
+        "line": "E1",
+        "words": "The applicant should complete a Bachelor’s and master’s degrees in science or engineering",
+        "who": "helped",
+        "not_a_card": false,
+        "field": "other",
+        "test": "is",
+        "value": "Bachelor’s and master’s degrees in science or engineering",
+        "can_change": false,
+        "extra": false,
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": []
+      }
+    },
+    {
+      "words": "The applicant should complete a Bachelor’s and master’s degrees in science or engineering",
+      "rule": {
+        "line": "E1",
+        "words": "The applicant should complete a Bachelor’s and master’s degrees in science or engineering",
+        "who": "helped",
+        "field": "education_done",
+        "test": "at_least",
+        "value": "postgraduate",
+        "can_change": false,
+        "extra": false,
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "id": "R2",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R2",
+        "kind": "rule",
+        "line": "E1",
+        "words": "The applicant should complete a Bachelor’s and master’s degrees in science or engineering",
+        "who": "helped",
+        "not_a_card": false,
+        "field": "other",
+        "test": "yes",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": []
+      },
+      "final": null
+    },
+    {
+      "words": "The applicant’s age should be 35 years.",
+      "rule": {
+        "line": "E2",
+        "words": "The applicant’s age should be 35 years.",
+        "who": "helped",
+        "field": "age",
+        "test": "at_most",
+        "value": "35",
+        "can_change": false,
+        "extra": false,
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "id": "R4",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R4",
+        "kind": "rule",
+        "line": "E2",
+        "words": "The applicant’s age should be 35 years.",
+        "who": "helped",
+        "not_a_card": false,
+        "field": "age",
+        "test": "is",
+        "value": "35",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": []
+      },
+      "final": {
+        "id": "R4",
+        "line": "E2",
+        "words": "The applicant’s age should be 35 years.",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "can_change": false,
+        "extra": false,
+        "kind": "rule",
+        "unsure": true
+      }
+    },
+    {
+      "words": "Ph.D. Thesis Abstract.",
+      "rule": {
+        "line": "P2",
+        "words": "Ph.D. Thesis Abstract.",
+        "who": "helped",
+        "accepts": [
+          "other:Ph.D. Thesis Abstract."
+        ],
+        "bring_along": true,
+        "only_if": [],
+        "id": "D2",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D2",
+        "kind": "paper",
+        "line": "P2",
+        "words": "Ph.D. Thesis Abstract.",
+        "who": "helped",
+        "not_a_card": false,
+        "accepts": [
+          "other:Ph.D. Thesis Abstract."
+        ],
+        "bring_along": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D2",
+        "kind": "paper",
+        "line": "P2",
+        "words": "Ph.D. Thesis Abstract.",
+        "who": "helped",
+        "not_a_card": false,
+        "accepts": [
+          "other:Ph.D. Thesis Abstract."
+        ],
+        "bring_along": false,
+        "only_if": []
+      }
+    },
+    {
+      "words": "List of Publications.",
+      "rule": {
+        "line": "P3",
+        "words": "List of Publications.",
+        "who": "helped",
+        "accepts": [
+          "other:List of Publications."
+        ],
+        "bring_along": true,
+        "only_if": [],
+        "id": "D3",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D3",
+        "kind": "paper",
+        "line": "P3",
+        "words": "List of Publications.",
+        "who": "helped",
+        "not_a_card": false,
+        "accepts": [
+          "other:List of Publications."
+        ],
+        "bring_along": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D3",
+        "kind": "paper",
+        "line": "P3",
+        "words": "List of Publications.",
+        "who": "helped",
+        "not_a_card": false,
+        "accepts": [
+          "other:List of Publications."
+        ],
+        "bring_along": false,
+        "only_if": []
+      }
+    },
+    {
+      "words": "Research Proposal (maximum of 2000 words).",
+      "rule": {
+        "line": "P4",
+        "words": "Research Proposal (maximum of 2000 words).",
+        "who": "helped",
+        "accepts": [
+          "other:Research Proposal (maximum of 2000 words)."
+        ],
+        "bring_along": true,
+        "only_if": [],
+        "id": "D4",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D4",
+        "kind": "paper",
+        "line": "P4",
+        "words": "Research Proposal (maximum of 2000 words).",
+        "who": "helped",
+        "not_a_card": false,
+        "accepts": [
+          "other:Research Proposal (maximum of 2000 words)."
+        ],
+        "bring_along": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D4",
+        "kind": "paper",
+        "line": "P4",
+        "words": "Research Proposal (maximum of 2000 words).",
+        "who": "helped",
+        "not_a_card": false,
+        "accepts": [
+          "other:Research Proposal (maximum of 2000 words)."
+        ],
+        "bring_along": false,
+        "only_if": []
+      }
+    },
+    {
+      "words": "Detailed Bio-data (details of educational qualifications, age, work experience).",
+      "rule": {
+        "line": "P5",
+        "words": "Detailed Bio-data (details of educational qualifications, age, work experience).",
+        "who": "helped",
+        "accepts": [
+          "other:Detailed Bio-data (details of educational qualifications, age, work experience)."
+        ],
+        "bring_along": true,
+        "only_if": [],
+        "id": "D5",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D5",
+        "kind": "paper",
+        "line": "P5",
+        "words": "Detailed Bio-data (details of educational qualifications, age, work experience).",
+        "who": "helped",
+        "not_a_card": false,
+        "accepts": [
+          "other:Detailed Bio-data (details of educational qualifications, age, work experience)."
+        ],
+        "bring_along": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D5",
+        "kind": "paper",
+        "line": "P5",
+        "words": "Detailed Bio-data (details of educational qualifications, age, work experience).",
+        "who": "helped",
+        "not_a_card": false,
+        "accepts": [
+          "other:Detailed Bio-data (details of educational qualifications, age, work experience)."
+        ],
+        "bring_along": false,
+        "only_if": []
+      }
+    },
+    {
+      "words": "Recommendation Letters from Referees.",
+      "rule": {
+        "line": "P6",
+        "words": "Recommendation Letters from Referees.",
+        "who": "helped",
+        "accepts": [
+          "other:Recommendation Letters from Referees."
+        ],
+        "bring_along": true,
+        "only_if": [],
+        "id": "D6",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D6",
+        "kind": "paper",
+        "line": "P6",
+        "words": "Recommendation Letters from Referees.",
+        "who": "helped",
+        "not_a_card": false,
+        "accepts": [
+          "other:Recommendation Letters from Referees."
+        ],
+        "bring_along": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D6",
+        "kind": "paper",
+        "line": "P6",
+        "words": "Recommendation Letters from Referees.",
+        "who": "helped",
+        "not_a_card": false,
+        "accepts": [
+          "other:Recommendation Letters from Referees."
+        ],
+        "bring_along": false,
+        "only_if": []
+      }
+    },
+    {
+      "words": "No Objection Certificate (for employed candidates).",
+      "rule": {
+        "line": "P7",
+        "words": "No Objection Certificate (for employed candidates).",
+        "who": "helped",
+        "accepts": [
+          "other:No Objection Certificate (for employed candidates)."
+        ],
+        "bring_along": true,
+        "only_if": [],
+        "id": "D7",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D7",
+        "kind": "paper",
+        "line": "P7",
+        "words": "No Objection Certificate (for employed candidates).",
+        "who": "helped",
+        "not_a_card": false,
+        "accepts": [
+          "other:No Objection Certificate (for employed candidates)."
+        ],
+        "bring_along": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D7",
+        "kind": "paper",
+        "line": "P7",
+        "words": "No Objection Certificate (for employed candidates).",
+        "who": "helped",
+        "not_a_card": false,
+        "accepts": [
+          "other:No Objection Certificate (for employed candidates)."
+        ],
+        "bring_along": false,
+        "only_if": [],
+        "unsure": true
+      }
+    },
+    {
+      "words": "1. ₹58,000/- for candidates who have submitted their Ph.D. thesis but await the degree.",
+      "rule": {
+        "not_a_card": true,
+        "id": "M1",
+        "kind": "rule",
+        "line": "B2",
+        "words": "1. ₹58,000/- for candidates who have submitted their Ph.D. thesis but await the degree."
+      },
+      "skeptic": {
+        "line": "B2",
+        "kind": "rule",
+        "words": "1. ₹58,000/- for candidates who have submitted their Ph.D. thesis but await the degree.",
+        "who": "helped",
+        "kind_note": "",
+        "extra": true,
+        "field": "other",
+        "test": "yes",
+        "accepts": [],
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "either": "",
+        "only_if": [],
+        "id": "M1"
+      },
+      "final": {
+        "id": "M1",
+        "kind": "rule",
+        "line": "B2",
+        "words": "1. ₹58,000/- for candidates who have submitted their Ph.D. thesis but await the degree.",
+        "who": "helped",
+        "not_a_card": false,
+        "field": "other",
+        "test": "is",
+        "value": "submitted Ph.D. thesis but awaiting the degree",
+        "can_change": false,
+        "extra": true,
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": []
+      }
+    },
+    {
+      "words": "1. ₹61,000/- for candidates holding a Ph.D. degree.",
+      "rule": {
+        "not_a_card": true,
+        "id": "M2",
+        "kind": "rule",
+        "line": "B3",
+        "words": "1. ₹61,000/- for candidates holding a Ph.D. degree."
+      },
+      "skeptic": {
+        "line": "B3",
+        "kind": "rule",
+        "words": "1. ₹61,000/- for candidates holding a Ph.D. degree.",
+        "who": "helped",
+        "extra": true,
+        "field": "education_done",
+        "test": "is",
+        "value": "phd",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "either": "",
+        "only_if": [],
+        "id": "M2"
+      },
+      "final": {
+        "id": "M2",
+        "kind": "rule",
+        "line": "B3",
+        "words": "1. ₹61,000/- for candidates holding a Ph.D. degree.",
+        "who": "helped",
+        "not_a_card": false,
+        "field": "education_done",
+        "test": "is",
+        "value": "phd",
+        "can_change": false,
+        "extra": true,
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": []
+      }
+    },
+    {
+      "words": "1. ₹67,000/- for external applicants with a Ph.D. and at least two years of research experience.",
+      "rule": {
+        "not_a_card": true,
+        "id": "M3",
+        "kind": "rule",
+        "line": "B4",
+        "words": "1. ₹67,000/- for external applicants with a Ph.D. and at least two years of research experience."
+      },
+      "skeptic": {
+        "line": "B4",
+        "kind": "rule",
+        "words": "1. ₹67,000/- for external applicants with a Ph.D. and at least two years of research experience.",
+        "who": "helped",
+        "extra": true,
+        "field": "other",
+        "test": "yes",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "either": "",
+        "only_if": [],
+        "id": "M3"
+      },
+      "final": {
+        "id": "M3",
+        "kind": "rule",
+        "line": "B4",
+        "words": "1. ₹67,000/- for external applicants with a Ph.D. and at least two years of research experience.",
+        "who": "helped",
+        "not_a_card": false,
+        "field": "other",
+        "test": "is",
+        "value": "external applicant with a Ph.D. and at least two years of research experience",
+        "can_change": false,
+        "extra": true,
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": []
+      }
+    }
+  ]
 }

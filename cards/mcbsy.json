@@ -1,29 +1,821 @@
 {
   "slug": "mcbsy",
   "hash": "a31a3a852bbf076844737b0b72b4cb34865ddf7faf85f87a8f2ee12b615d9477",
-  "fits": false,
-  "why_not": "E4 age limit is 21 or less, but also capped by graduation duration, whichever is less. The age card alone misses this cap.",
-  "rules": [],
-  "papers": [],
-  "left_out": [
+  "fits": true,
+  "why_not": "",
+  "rules": [
     {
-      "line": "B1",
-      "reason": "Benefits the scheme gives, not eligibility or papers."
+      "id": "R1",
+      "line": "E1",
+      "words": "The affected family should be a local resident of Madhya Pradesh.",
+      "who": "family",
+      "field": "state",
+      "test": "is",
+      "value": "Madhya Pradesh",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false,
+      "unsure": false
     },
     {
-      "line": "B4",
-      "reason": "Benefits and amounts only; they state no extra eligibility condition."
+      "id": "R2",
+      "line": "E2",
+      "words": "The family should not be eligible to avail the benefits of Chief Minister Covid-19 Yodha Kalyan Yojana.",
+      "who": "family",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false,
+      "unsure": true
+    },
+    {
+      "id": "R3",
+      "line": "E3",
+      "words": "The deceased parents of the child beneficiary should not have been government servants or employees of a government undertaking who were eligible to receive pension under the old pension scheme.",
+      "who": "family",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false,
+      "unsure": true
+    },
+    {
+      "id": "R4",
+      "line": "E4",
+      "words": "Such boys/girls whose age is 21 years or less",
+      "who": "helped",
+      "field": "age",
+      "test": "at_most",
+      "value": 21,
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false,
+      "unsure": false
+    },
+    {
+      "id": "R5",
+      "line": "E4",
+      "words": "till the prescribed duration of graduation course, whichever is less",
+      "who": "helped",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false,
+      "unsure": false
+    },
+    {
+      "id": "R6",
+      "line": "E5",
+      "words": "Parent has died from COVID-19",
+      "who": "parent",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false,
+      "unsure": true
+    },
+    {
+      "id": "R7",
+      "line": "E6",
+      "words": "Parents have died earlier and their legal guardian has died due to Covid-19.",
+      "who": "family",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false,
+      "unsure": true
+    },
+    {
+      "id": "R8",
+      "line": "E7",
+      "words": "One of the parents has died in the past and now the other has died of Covid-19.",
+      "who": "parent",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false,
+      "unsure": true
+    },
+    {
+      "id": "R9",
+      "line": "E8",
+      "words": "Only During from 01 March 2021 to 30 June 2021",
+      "who": "parent",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false,
+      "unsure": true
+    }
+  ],
+  "papers": [
+    {
+      "id": "D1",
+      "line": "P1",
+      "words": "Death certificate of the deceased person.",
+      "who": "parent",
+      "accepts": [
+        "death"
+      ],
+      "bring_along": false,
+      "only_if": [],
+      "unsure": false
+    },
+    {
+      "id": "D2",
+      "line": "P2",
+      "words": "Birth/age certificate of beneficiary children.",
+      "who": "helped",
+      "accepts": [
+        "birth_age"
+      ],
+      "bring_along": false,
+      "only_if": [],
+      "unsure": false
+    },
+    {
+      "id": "D3",
+      "line": "P3",
+      "words": "Bank Details (Passbook/cancelled cheque).",
+      "who": "helped",
+      "accepts": [
+        "bank"
+      ],
+      "bring_along": false,
+      "only_if": [],
+      "unsure": false
+    },
+    {
+      "id": "D4",
+      "line": "P4",
+      "words": "Photograph in max 700 KB and only JPG/JPEG/PNG/PDF format.",
+      "who": "helped",
+      "accepts": [
+        "other:Photograph in max 700 KB and only JPG/JPEG/PNG/PDF format."
+      ],
+      "bring_along": true,
+      "only_if": [],
+      "unsure": false
+    },
+    {
+      "id": "D5",
+      "line": "P5",
+      "words": "Copy of guardian's identity card",
+      "who": "family",
+      "accepts": [
+        "identity"
+      ],
+      "bring_along": false,
+      "only_if": [],
+      "unsure": false
+    },
+    {
+      "id": "D6",
+      "line": "P6",
+      "words": "Driving license.",
+      "who": "family",
+      "accepts": [
+        "other:Driving license."
+      ],
+      "bring_along": false,
+      "only_if": [],
+      "unsure": false
+    },
+    {
+      "id": "D7",
+      "line": "P7",
+      "words": "PAN card.",
+      "who": "family",
+      "accepts": [
+        "pan"
+      ],
+      "bring_along": false,
+      "only_if": [],
+      "unsure": false
+    },
+    {
+      "id": "D8",
+      "line": "P8",
+      "words": "Ration card.",
+      "who": "family",
+      "accepts": [
+        "ration"
+      ],
+      "bring_along": false,
+      "only_if": [],
+      "unsure": false
+    },
+    {
+      "id": "D9",
+      "line": "P9",
+      "words": "Voter ID or copy of any other identity card.",
+      "who": "family",
+      "accepts": [
+        "identity"
+      ],
+      "bring_along": false,
+      "only_if": [],
+      "unsure": false
+    }
+  ],
+  "left_out": [
+    {
+      "line": "B2",
+      "reason": "Amount paid per month (benefit), not an eligibility rule."
+    },
+    {
+      "line": "B3",
+      "reason": "Free ration benefit, not an eligibility rule."
+    },
+    {
+      "line": "B5",
+      "reason": "School education benefits describing what is given, not eligibility limits."
+    },
+    {
+      "line": "B9",
+      "reason": "Class 9 to 12 benefit amounts and provisions; what is given, not eligibility."
+    },
+    {
+      "line": "B13",
+      "reason": "Higher and technical education benefit amounts and fee support; what is given."
+    },
+    {
+      "line": "B21",
+      "reason": "Medical education fee support based on NEET score; what is given."
     },
     {
       "line": "B23",
-      "reason": "Obligation attached to a medical benefit, not an eligibility rule for the child."
-    },
-    {
-      "line": "E8",
-      "reason": "Covered by the E8 card above."
+      "reason": "Obligation attached to a medical benefit, not an eligibility rule for the applicant."
     }
   ],
   "conflict": [],
   "elsewhere": [],
-  "disputes": []
+  "disputes": [
+    {
+      "words": "The family should not be eligible to avail the benefits of Chief Minister Covid-19 Yodha Kalyan Yojana.",
+      "rule": {
+        "line": "E2",
+        "words": "The family should not be eligible to avail the benefits of Chief Minister Covid-19 Yodha Kalyan Yojana.",
+        "who": "family",
+        "field": "gets_similar_help",
+        "test": "no",
+        "can_change": false,
+        "extra": false,
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "id": "R2",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R2",
+        "kind": "rule",
+        "line": "E2",
+        "words": "The family should not be eligible to avail the benefits of Chief Minister Covid-19 Yodha Kalyan Yojana.",
+        "who": "family",
+        "field": "other",
+        "test": "no",
+        "not_a_card": false,
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": []
+      },
+      "final": {
+        "id": "R2",
+        "line": "E2",
+        "words": "The family should not be eligible to avail the benefits of Chief Minister Covid-19 Yodha Kalyan Yojana.",
+        "who": "family",
+        "field": "other",
+        "test": "yes",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "can_change": false,
+        "extra": false,
+        "kind": "rule",
+        "unsure": true
+      }
+    },
+    {
+      "words": "The deceased parents of the child beneficiary should not have been government servants or employees of a government undertaking who were eligible to receive pension under the old pension scheme.",
+      "rule": {
+        "line": "E3",
+        "words": "The deceased parents of the child beneficiary should not have been government servants or employees of a government undertaking who were eligible to receive pension under the old pension scheme.",
+        "who": "family",
+        "field": "govt_employee",
+        "test": "no",
+        "can_change": false,
+        "extra": false,
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "id": "R3",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R3",
+        "kind": "rule",
+        "line": "E3",
+        "words": "The deceased parents of the child beneficiary should not have been government servants or employees of a government undertaking who were eligible to receive pension under the old pension scheme.",
+        "who": "parent",
+        "field": "other",
+        "test": "no",
+        "not_a_card": false,
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": []
+      },
+      "final": {
+        "id": "R3",
+        "line": "E3",
+        "words": "The deceased parents of the child beneficiary should not have been government servants or employees of a government undertaking who were eligible to receive pension under the old pension scheme.",
+        "who": "family",
+        "field": "other",
+        "test": "yes",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "can_change": false,
+        "extra": false,
+        "kind": "rule",
+        "unsure": true
+      }
+    },
+    {
+      "words": "Parent has died from COVID-19",
+      "rule": {
+        "line": "E5",
+        "words": "Parent has died from COVID-19",
+        "who": "family",
+        "field": "other",
+        "test": "yes",
+        "can_change": false,
+        "extra": false,
+        "either": "covid_parent_death",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "only_if": [],
+        "id": "R6",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R6",
+        "kind": "rule",
+        "line": "E5",
+        "words": "Parent has died from COVID-19",
+        "who": "parent",
+        "field": "other",
+        "test": "yes",
+        "not_a_card": false,
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": []
+      },
+      "final": {
+        "id": "R6",
+        "kind": "rule",
+        "line": "E5",
+        "words": "Parent has died from COVID-19",
+        "who": "parent",
+        "field": "other",
+        "test": "yes",
+        "not_a_card": false,
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": [],
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "unsure": true
+      }
+    },
+    {
+      "words": "Parents have died earlier and their legal guardian has died due to Covid-19.",
+      "rule": {
+        "line": "E6",
+        "words": "Parents have died earlier and their legal guardian has died due to Covid-19.",
+        "who": "family",
+        "field": "other",
+        "test": "yes",
+        "can_change": false,
+        "extra": false,
+        "either": "covid_parent_death",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "only_if": [],
+        "id": "R7",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R7",
+        "kind": "rule",
+        "line": "E6",
+        "words": "Parents have died earlier and their legal guardian has died due to Covid-19.",
+        "who": "family",
+        "field": "other",
+        "test": "yes",
+        "not_a_card": false,
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": []
+      },
+      "final": {
+        "id": "R7",
+        "kind": "rule",
+        "line": "E6",
+        "words": "Parents have died earlier and their legal guardian has died due to Covid-19.",
+        "who": "family",
+        "field": "other",
+        "test": "yes",
+        "not_a_card": false,
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": [],
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "unsure": true
+      }
+    },
+    {
+      "words": "One of the parents has died in the past and now the other has died of Covid-19.",
+      "rule": {
+        "line": "E7",
+        "words": "One of the parents has died in the past and now the other has died of Covid-19.",
+        "who": "family",
+        "field": "other",
+        "test": "yes",
+        "can_change": false,
+        "extra": false,
+        "either": "covid_parent_death",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "only_if": [],
+        "id": "R8",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R8",
+        "kind": "rule",
+        "line": "E7",
+        "words": "One of the parents has died in the past and now the other has died of Covid-19.",
+        "who": "parent",
+        "field": "other",
+        "test": "yes",
+        "not_a_card": false,
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": []
+      },
+      "final": {
+        "id": "R8",
+        "kind": "rule",
+        "line": "E7",
+        "words": "One of the parents has died in the past and now the other has died of Covid-19.",
+        "who": "parent",
+        "field": "other",
+        "test": "yes",
+        "not_a_card": false,
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": [],
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "unsure": true
+      }
+    },
+    {
+      "words": "Only During from 01 March 2021 to 30 June 2021",
+      "rule": {
+        "line": "E8",
+        "words": "Only During from 01 March 2021 to 30 June 2021",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "can_change": false,
+        "extra": false,
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "id": "R9",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R9",
+        "kind": "rule",
+        "line": "E8",
+        "words": "Only During from 01 March 2021 to 30 June 2021",
+        "who": "family",
+        "field": "other",
+        "test": "yes",
+        "not_a_card": false,
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": []
+      },
+      "final": {
+        "id": "R9",
+        "line": "E8",
+        "words": "Only During from 01 March 2021 to 30 June 2021",
+        "who": "parent",
+        "field": "other",
+        "test": "yes",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "can_change": false,
+        "extra": false,
+        "kind": "rule",
+        "unsure": true
+      }
+    },
+    {
+      "words": "Death certificate of the deceased person.",
+      "rule": {
+        "line": "P1",
+        "words": "Death certificate of the deceased person.",
+        "who": "family",
+        "accepts": [
+          "death"
+        ],
+        "bring_along": false,
+        "only_if": [],
+        "id": "D1",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D1",
+        "kind": "paper",
+        "line": "P1",
+        "words": "Death certificate of the deceased person.",
+        "who": "parent",
+        "accepts": [
+          "death"
+        ],
+        "bring_along": false,
+        "not_a_card": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D1",
+        "kind": "paper",
+        "line": "P1",
+        "words": "Death certificate of the deceased person.",
+        "who": "parent",
+        "accepts": [
+          "death"
+        ],
+        "bring_along": false,
+        "not_a_card": false,
+        "only_if": []
+      }
+    },
+    {
+      "words": "Copy of guardian's identity card",
+      "rule": {
+        "line": "P5",
+        "words": "Copy of guardian's identity card",
+        "who": "family",
+        "accepts": [
+          "identity"
+        ],
+        "bring_along": false,
+        "only_if": [],
+        "id": "D5",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D5",
+        "kind": "paper",
+        "line": "P5",
+        "words": "Copy of guardian's identity card",
+        "who": "family",
+        "accepts": [
+          "identity"
+        ],
+        "bring_along": false,
+        "either": "guardian identity card",
+        "not_a_card": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D5",
+        "kind": "paper",
+        "line": "P5",
+        "words": "Copy of guardian's identity card",
+        "who": "family",
+        "accepts": [
+          "identity"
+        ],
+        "bring_along": false,
+        "either": "guardian identity card",
+        "not_a_card": false,
+        "only_if": []
+      }
+    },
+    {
+      "words": "Driving license.",
+      "rule": {
+        "line": "P6",
+        "words": "Driving license.",
+        "who": "family",
+        "accepts": [
+          "other:Driving license."
+        ],
+        "bring_along": false,
+        "only_if": [],
+        "id": "D6",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D6",
+        "kind": "paper",
+        "line": "P6",
+        "words": "Driving license.",
+        "who": "family",
+        "accepts": [
+          "other:Driving license."
+        ],
+        "bring_along": false,
+        "either": "guardian identity card",
+        "not_a_card": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D6",
+        "kind": "paper",
+        "line": "P6",
+        "words": "Driving license.",
+        "who": "family",
+        "accepts": [
+          "other:Driving license."
+        ],
+        "bring_along": false,
+        "either": "guardian identity card",
+        "not_a_card": false,
+        "only_if": []
+      }
+    },
+    {
+      "words": "PAN card.",
+      "rule": {
+        "line": "P7",
+        "words": "PAN card.",
+        "who": "family",
+        "accepts": [
+          "pan"
+        ],
+        "bring_along": false,
+        "only_if": [],
+        "id": "D7",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D7",
+        "kind": "paper",
+        "line": "P7",
+        "words": "PAN card.",
+        "who": "family",
+        "accepts": [
+          "pan"
+        ],
+        "bring_along": false,
+        "either": "guardian identity card",
+        "not_a_card": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D7",
+        "kind": "paper",
+        "line": "P7",
+        "words": "PAN card.",
+        "who": "family",
+        "accepts": [
+          "pan"
+        ],
+        "bring_along": false,
+        "either": "guardian identity card",
+        "not_a_card": false,
+        "only_if": []
+      }
+    },
+    {
+      "words": "Voter ID or copy of any other identity card.",
+      "rule": {
+        "line": "P9",
+        "words": "Voter ID or copy of any other identity card.",
+        "who": "family",
+        "accepts": [
+          "identity"
+        ],
+        "bring_along": false,
+        "only_if": [],
+        "id": "D9",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D9",
+        "kind": "paper",
+        "line": "P9",
+        "words": "Voter ID or copy of any other identity card.",
+        "who": "family",
+        "accepts": [
+          "identity"
+        ],
+        "bring_along": false,
+        "either": "guardian identity card",
+        "not_a_card": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D9",
+        "kind": "paper",
+        "line": "P9",
+        "words": "Voter ID or copy of any other identity card.",
+        "who": "family",
+        "accepts": [
+          "identity"
+        ],
+        "bring_along": false,
+        "either": "guardian identity card",
+        "not_a_card": false,
+        "only_if": []
+      }
+    }
+  ]
 }
