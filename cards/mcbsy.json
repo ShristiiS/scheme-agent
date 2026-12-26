@@ -1,0 +1,29 @@
+{
+  "slug": "mcbsy",
+  "hash": "a31a3a852bbf076844737b0b72b4cb34865ddf7faf85f87a8f2ee12b615d9477",
+  "fits": false,
+  "why_not": "E4 age limit is 21 or less, but also capped by graduation duration, whichever is less. The age card alone misses this cap.",
+  "rules": [],
+  "papers": [],
+  "left_out": [
+    {
+      "line": "B1",
+      "reason": "Benefits the scheme gives, not eligibility or papers."
+    },
+    {
+      "line": "B4",
+      "reason": "Benefits and amounts only; they state no extra eligibility condition."
+    },
+    {
+      "line": "B23",
+      "reason": "Obligation attached to a medical benefit, not an eligibility rule for the child."
+    },
+    {
+      "line": "E8",
+      "reason": "Covered by the E8 card above."
+    }
+  ],
+  "conflict": [],
+  "elsewhere": [],
+  "disputes": []
+}

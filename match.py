@@ -1,5 +1,5 @@
 """Compare rule cards with facts. Never guess: if it is not told, it is unknown."""
-from agents import right_result
+from agents import _plain, right_result
 
 EDU = ["none"] + [f"class {i}" for i in range(1, 13)] + ["degree", "postgraduate", "phd", "post-doctoral"]
 PEOPLE = ["helped", "father", "mother", "parent", "spouse"]
@@ -67,6 +67,10 @@ def get_value(facts, who, field):
     value, used, status = _lookup(facts, who, field)
     if status != "missing":
         return value, used, status
+    if field in ("state", "area", "bpl") and who != "family":
+        value, used, status = _lookup(facts, "family", field)
+        if status != "missing":
+            return value, used, status
     if field == "disabled":
         pct, u, st = _lookup(facts, who, "disability_percent")
         if st == "ok" and float(pct) > 0:
@@ -264,33 +268,49 @@ def mark_rule(card, facts):
         return {"mark": "pass" if mark == "pass" else "unknown", "used": used}
     if mark == "fail" and card.get("can_change"):
         mark = "fixable"
+    if card.get("unsure") and mark in ("fail", "fixable"):
+        mark = "unknown"
     return {"mark": mark, "used": used}
 
 
-def mark_paper(card, facts):
-    if card.get("bring_along"):
-        return {"mark": "not_needed", "used": []}
-    gate, gate_used = _only_if(card, facts)
-    if gate == "false":
-        return {"mark": "not_needed", "used": gate_used}
-    used, saw_yes, saw_no = list(gate_used), False, 0
+def _paper_field(card):
+    return "paper:words:" + _plain(card.get("words") or "")
+
+
+def _prefill(card, facts):
     accepts = card.get("accepts") or []
+    saw_yes, saw_no = False, 0
     for kind in accepts:
-        value, u, status = _lookup(facts, card["who"], "paper:" + kind)
-        used += u
+        value, _, status = _lookup(facts, card["who"], "paper:" + kind)
         if status == "ok" and _same(value, "yes"):
             saw_yes = True
         elif status == "ok" and _same(value, "no"):
             saw_no += 1
     if saw_yes:
+        return "yes"
+    if saw_no == len(accepts) and accepts:
+        return "no"
+    return ""
+
+
+def mark_paper(card, facts):
+    if card.get("bring_along"):
+        return {"mark": "not_needed", "used": [], "prefill": ""}
+    gate, gate_used = _only_if(card, facts)
+    if gate == "false":
+        return {"mark": "not_needed", "used": gate_used, "prefill": ""}
+    value, used, status = _lookup(facts, card["who"], _paper_field(card))
+    used = gate_used + used
+    prefill = _prefill(card, facts)
+    if status == "ok" and _same(value, "yes"):
         mark = "have"
-    elif saw_no == len(accepts) and accepts:
+    elif status == "ok" and _same(value, "no"):
         mark = "missing"
     else:
         mark = "unknown"
     if gate == "unknown" and mark != "have":
         mark = "unknown"
-    return {"mark": mark, "used": used}
+    return {"mark": mark, "used": used, "prefill": prefill}
 
 
 def _either_mark(marks):
@@ -341,7 +361,9 @@ def match(slug, rules, papers, facts):
     paper_rows = []
     for card in papers:
         marked_paper = mark_paper(card, facts)
-        paper_rows.append(_row(card, marked_paper["mark"], marked_paper["used"]))
+        row = _row(card, marked_paper["mark"], marked_paper["used"])
+        row["prefill"] = marked_paper.get("prefill") or ""
+        paper_rows.append(row)
     kept_rules = [{"mark": "unknown" if r["mark"] == "needs_ai" else r["mark"]} for r in rows if r["mark"] != "not_counted"]
     result = "not_confirmed" if not kept_rules else right_result({"rules": kept_rules, "papers": paper_rows})
     return {"slug": slug, "result": result, "rules": rows, "papers": paper_rows}
@@ -425,8 +447,37 @@ def questions(schemes, facts):
             gate = _need_only_if(card, facts, sch["slug"], details)
             if gate != "hold":
                 continue
-            for kind in card.get("accepts") or []:
-                _ask(papers, card["who"], "paper:" + kind, sch["slug"], facts)
+            if _told(facts, card["who"], _paper_field(card)):
+                continue
+            accepts = tuple(sorted(str(x) for x in card.get("accepts") or []))
+            other = any(x == "other" or x.startswith("other:") for x in accepts)
+            key = (card["who"], card.get("words"), sch["slug"]) if other else (card["who"], accepts)
+            group = papers.setdefault(key, {"who": card["who"], "label": _paper_label(card),
+                                            "prefill": marked.get("prefill") or "", "slugs": [], "words": []})
+            if sch["slug"] not in group["slugs"]:
+                group["slugs"].append(sch["slug"])
+            group["words"].append({"words": card.get("words") or "", "slug": sch["slug"]})
+            if marked.get("prefill") == "yes" or (marked.get("prefill") == "no" and group["prefill"] != "yes"):
+                group["prefill"] = marked.get("prefill")
     detail_list = sorted(details.values(), key=lambda q: -len(q["slugs"]))[:5]
     paper_list = sorted(papers.values(), key=lambda q: -len(q["slugs"]))
     return {"details": detail_list, "papers": paper_list}
+
+
+def _paper_label(card):
+    labels = []
+    for kind in card.get("accepts") or []:
+        kind = str(kind)
+        labels.append(kind.split(":", 1)[1] if kind.startswith("other:") else PAPER_LABELS.get(kind, kind))
+    return ", ".join(labels) or (card.get("words") or "")
+
+
+def confirm(group, answer, changes):
+    """Confirmed facts for every scheme wording in the group."""
+    changed = {(_plain(c.get("words") or ""), c.get("slug")): c.get("answer") for c in changes or []}
+    facts = []
+    for item in group.get("words") or []:
+        value = changed.get((_plain(item.get("words") or ""), item.get("slug")), answer)
+        facts.append({"who": group["who"], "field": "paper:words:" + _plain(item.get("words") or ""),
+                      "value": value, "words": item.get("words") or ""})
+    return facts

@@ -38,13 +38,16 @@ NOTE = {"type": "object", "properties": {
     "words": {"type": "string", "description": "exact words from the scheme, copied"},
     "reason": {"type": "string", "description": "why, in 20 words or less"}},
     "required": ["words", "reason"]}
+FITS = {"type": "boolean", "description": "true when these cards together say exactly what the scheme says. false when they would change its meaning, for example when different people must follow different rules. Then code will not use the cards, and the scheme is read in full for each user. Being false is not a mistake."}
+WHY_NOT = {"type": "string", "description": "when fits is false: why, in 20 words or less. Otherwise empty"}
 RULE_REPORT = {"name": "report", "description": "Give the cards for this scheme.", "input_schema": {
     "type": "object", "properties": {
         "rules": {"type": "array", "items": RULE_CARD},
         "papers": {"type": "array", "items": PAPER_CARD},
         "left_out": {"type": "array", "items": {"type": "object", "properties": {
-            "line": {"type": "string"}, "reason": {"type": "string"}}, "required": ["line", "reason"]}}},
-    "required": ["rules", "papers", "left_out"]}}
+            "line": {"type": "string"}, "reason": {"type": "string"}}, "required": ["line", "reason"]}},
+        "fits": FITS, "why_not": WHY_NOT},
+    "required": ["rules", "papers", "left_out", "fits", "why_not"]}}
 SKEPTIC_CARD = {"type": "object", "properties": {
     **RULE_CARD["properties"], **PAPER_CARD["properties"],
     "id": {"type": "string"}, "kind": {"type": "string", "enum": ["rule", "paper"]},
@@ -56,8 +59,9 @@ SKEPTIC_REPORT = {"name": "report", "description": "Give your own card for every
         "missed": {"type": "array", "items": {"type": "object", "properties": {
             **RULE_CARD["properties"], **PAPER_CARD["properties"],
             "kind": {"type": "string", "enum": ["rule", "paper"]}},
-            "required": ["line", "words", "who", "kind"]}}},
-    "required": ["cards", "missed"]}}
+            "required": ["line", "words", "who", "kind"]}},
+        "fits": FITS, "why_not": WHY_NOT},
+    "required": ["cards", "missed", "fits", "why_not"]}}
 AGAIN_REPORT = {"name": "report", "description": "Give a new card, or not_a_card, for each dispute id.", "input_schema": {
     "type": "object", "properties": {
         "cards": {"type": "array", "items": SKEPTIC_CARD}},
@@ -439,10 +443,13 @@ def to_match_rule(card, n):
             value_2 = int(value_2) if float(value_2) == int(float(value_2)) else float(value_2)
         except (TypeError, ValueError):
             pass
-    return {"id": card.get("id") or f"R{n}", "line": card["line"], "words": card["words"], "who": card["who"],
-            "field": card["field"], "test": test, "value": value, "value_2": value_2,
-            "either": card.get("either") or "", "only_if": card.get("only_if") or [],
-            "can_change": bool(card.get("can_change")), "extra": bool(card.get("extra"))}
+    out = {"id": card.get("id") or f"R{n}", "line": card["line"], "words": card["words"], "who": card["who"],
+           "field": card["field"], "test": test, "value": value, "value_2": value_2,
+           "either": card.get("either") or "", "only_if": card.get("only_if") or [],
+           "can_change": bool(card.get("can_change")), "extra": bool(card.get("extra"))}
+    if card.get("unsure"):
+        out["unsure"] = True
+    return out
 
 
 def to_match_paper(card, n):
@@ -511,6 +518,8 @@ def make_cards(slug, log=print, fresh=False):
         log(text)
 
     def check_first(r):
+        if r.get("fits") is False:
+            return [] if (r.get("why_not") or "").strip() else ["why_not may not be empty"]
         problems = []
         for card in r.get("rules") or []:
             problems += check_rule(repair_rule(card, lines), lines)
@@ -520,10 +529,28 @@ def make_cards(slug, log=print, fresh=False):
             _fix_line(item, lines)
         return problems + _need_lines(r, scheme)
 
+    def save_unfit(why, who):
+        note(f"  [code] fits: no | {who}: {why}")
+        warnings = find_warnings(scheme, note)
+        if warnings is None:
+            return None
+        conflicts, elsewhere = warnings
+        saved = {
+            "slug": slug, "hash": digest, "fits": False, "why_not": why,
+            "rules": [], "papers": [], "left_out": first.get("left_out") or [],
+            "conflict": conflicts, "elsewhere": elsewhere, "disputes": [],
+        }
+        os.makedirs(os.path.join(HERE, "cards"), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(saved, f, ensure_ascii=False, indent=2)
+        return saved
+
     calls["Rule agent"] += 1
     first = _rule_agent(scheme, note, _scheme_task(scheme), RULE_REPORT, 4, check_first)
     if not first:
         return None
+    if first.get("fits") is False:
+        return save_unfit(first.get("why_not") or "", "Rule agent")
     for card in first["rules"]:
         repair_rule(card, lines)
     for card in first["papers"]:
@@ -537,6 +564,8 @@ def make_cards(slug, log=print, fresh=False):
     wanted = set(by_item)
 
     def check_skeptic(r):
+        if r.get("fits") is False:
+            return [] if (r.get("why_not") or "").strip() else ["why_not may not be empty"]
         problems, seen = [], set()
         for card in r.get("cards") or []:
             if card.get("id") not in wanted:
@@ -570,6 +599,8 @@ def make_cards(slug, log=print, fresh=False):
         tools=[SKEPTIC_REPORT], do={}, check=check_skeptic, max_turns=4, log=note)
     if not skeptic:
         return None
+    if skeptic.get("fits") is False:
+        return save_unfit(skeptic.get("why_not") or "", "Skeptic agent")
 
     warnings = find_warnings(scheme, note)
     if warnings is None:
@@ -595,16 +626,18 @@ def make_cards(slug, log=print, fresh=False):
     def disputes_now(rule_cards):
         waiting = {m["id"] for m in missed}
         skeptic_cards = [sk[i] for i in sk if i not in waiting]
+        either_r, either_s = _either_sets(rule_cards), _either_sets(skeptic_cards)
         grouped = {c["id"] for c in same_word_groups(rule_cards, skeptic_cards)}
         out = []
         for card in rule_cards:
             other = sk.get(card["id"]) or {"not_a_card": True, "id": card["id"]}
             same_words = sum(1 for c in rule_cards if _plain(c.get("words") or "") == _plain(card.get("words") or "")) > 1
+            differ = cards_differ(card, other, either_r.get(card["id"]), either_s.get(card["id"]))
             if same_words:
-                if card["id"] in grouped:
+                if card["id"] in grouped or differ:
                     out.append({"id": card["id"], "words": card["words"], "kind": card["kind"],
                                 "rule": card, "skeptic": other})
-            elif card["id"] not in sk or cards_differ(card, other):
+            elif card["id"] not in sk or differ:
                 out.append({"id": card["id"], "words": card["words"], "kind": card["kind"],
                             "rule": card, "skeptic": other})
         for card in missed:
@@ -690,7 +723,12 @@ def make_cards(slug, log=print, fresh=False):
             continue
         kind = card.get("kind") or ("paper" if "accepts" in card else "rule")
         if card["id"] in still:
-            card = settle(card, other, kind)
+            either_r = _either_sets([c for c in current if c.get("kind") != "paper"])
+            either_s = _either_sets([sk[i] for i in sk if i not in {m["id"] for m in missed} and sk[i].get("kind") != "paper"])
+            only_either = (kind == "rule" and other and not card.get("not_a_card") and not other.get("not_a_card")
+                           and not cards_differ(card, other)
+                           and cards_differ(card, other, either_r.get(card["id"]), either_s.get(card["id"])))
+            card = {**card, "either": "", "unsure": True} if only_either else settle(card, other, kind)
         elif not card.get("not_a_card") and other and not other.get("not_a_card"):
             if bool(card.get("can_change")) != bool(other.get("can_change")):
                 card = {**card, "can_change": False}
@@ -709,7 +747,7 @@ def make_cards(slug, log=print, fresh=False):
         if not any(c.get("field", "other") == "other" for c in same):
             chosen.append(settle({"id": m["id"], "line": m["line"], "who": m.get("who"), "not_a_card": True}, m, m["kind"]))
     saved = {
-        "slug": slug, "hash": digest,
+        "slug": slug, "hash": digest, "fits": True, "why_not": "",
         "rules": [to_match_rule(c, n) for n, c in enumerate(final_rules, 1)],
         "papers": [to_match_paper(c, n) for n, c in enumerate(final_papers, 1)],
         "left_out": first.get("left_out") or [],

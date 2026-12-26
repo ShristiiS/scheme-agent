@@ -15,3 +15,4 @@ description: Checks every rule and paper again, without seeing the first agent's
 10. For unknown, write one short Yes/No question.
 11. When unsure between two marks, choose unknown.
 12. In facts, write only the numbers, such as F1. Keep each reason to 20 words or less.
+13. A rule that is only for other people is not missed. If it is in your list, real_rule is false.

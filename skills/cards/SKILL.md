@@ -56,3 +56,8 @@ description: Turns a scheme's rules and papers into cards that code can check.
 28. A paper only for renewal is bring_along.
 29. A sentence that only explains another rule is not a card. Put it in left_out.
     Real: "twins are considered a single girl child".
+30. A list of who can apply is "any one of these". Give every line of the list the same either name.
+    Real: "Safai Karamcharis", "Registered co-operative societies" and "firms promoted by the target group".
+31. A rule that only lets in one more group is not needed from everyone. Use only_if when a field fits. Otherwise use other, with the same either name as the rule it is an alternative to.
+    Real: "should be an Indian National" and "NRI students are eligible".
+32. What the scheme gives, such as an amount or number of years, is not a card.

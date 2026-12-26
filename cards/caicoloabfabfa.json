@@ -1,0 +1,200 @@
+{
+  "slug": "caicoloabfabfa",
+  "hash": "e1e23aae9f239f4dadb7436397704cab323b45ba24e8413e684011a1e37781f5",
+  "rules": [
+    {
+      "id": "R1",
+      "line": "E1",
+      "words": "The cattle of the owner should have been injured by a wild animal, as defined under the Wild Life (Protection) Act, 1972.",
+      "who": "helped",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R2",
+      "line": "E2",
+      "words": "The cattle owner should have reported the incident to the nearest forest officer within 48 hours of its occurrence.",
+      "who": "helped",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R3",
+      "line": "E3",
+      "words": "The cattle owner should be able to provide necessary proof or verification documents as required by the Forest Department.",
+      "who": "helped",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R4",
+      "line": "E4",
+      "words": "The compensation applies only to cattle owners who are residents of Madhya Pradesh.",
+      "who": "helped",
+      "field": "state",
+      "test": "is",
+      "value": "Madhya Pradesh",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    }
+  ],
+  "papers": [
+    {
+      "id": "D1",
+      "line": "P1",
+      "words": "Bank Account Details/ Bank Passbook",
+      "who": "helped",
+      "accepts": [
+        "bank"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D2",
+      "line": "P2",
+      "words": "Certificate or Panchnama issued by Doctor/Sarpanch/Panchayat Secretary/Local Body",
+      "who": "helped",
+      "accepts": [
+        "other:Certificate or Panchnama issued by Doctor/Sarpanch/Panchayat Secretary/Local Body"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D3",
+      "line": "P3",
+      "words": "Bills Related to Payment of Treatment Undergone",
+      "who": "helped",
+      "accepts": [
+        "other:Bills Related to Payment of Treatment Undergone"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D4",
+      "line": "P4",
+      "words": "Certificate issued by a Competent Government Doctor in case of Permanent Disability",
+      "who": "helped",
+      "accepts": [
+        "disability"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D5",
+      "line": "P5",
+      "words": "Other Necessary Documents, if required",
+      "who": "helped",
+      "accepts": [
+        "other:Other Necessary Documents, if required"
+      ],
+      "bring_along": true,
+      "only_if": []
+    }
+  ],
+  "left_out": [
+    {
+      "line": "B1",
+      "reason": "Benefit amount (₹1,000 immediate assistance). Amounts are what the scheme gives, not a card."
+    },
+    {
+      "line": "B2",
+      "reason": "Benefit amount (₹30,000 for medical expenses). Amounts are what the scheme gives, not a card."
+    },
+    {
+      "line": "B3",
+      "reason": "Benefit amount (₹1,00,000 for permanent disability and full treatment cost). Amounts are what the scheme gives, not a card."
+    },
+    {
+      "line": "Scheme intro text",
+      "reason": "Launch date, department and description only. Not an eligibility rule, paper or limit."
+    },
+    {
+      "line": "P4",
+      "reason": "Only_if uses disabled yes as the closest field for 'Permanent Disability'; this is a near fit, not an exact match, so it should be checked by a reviewer."
+    }
+  ],
+  "conflict": [],
+  "elsewhere": [
+    {
+      "kind": "other_document",
+      "words": "as defined under the Wild Life (Protection) Act, 1972",
+      "reason": "The real condition, which animals count as wild animals, is in the 1972 Act, not in this scheme's text.",
+      "id": "C1"
+    }
+  ],
+  "disputes": [
+    {
+      "words": "Certificate issued by a Competent Government Doctor in case of Permanent Disability",
+      "rule": {
+        "line": "P4",
+        "words": "Certificate issued by a Competent Government Doctor in case of Permanent Disability",
+        "who": "helped",
+        "accepts": [
+          "disability"
+        ],
+        "bring_along": false,
+        "only_if": [
+          {
+            "who": "helped",
+            "field": "disabled",
+            "test": "yes",
+            "value": "yes"
+          }
+        ],
+        "id": "D4",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D4",
+        "kind": "paper",
+        "line": "P4",
+        "words": "Certificate issued by a Competent Government Doctor in case of Permanent Disability",
+        "who": "helped",
+        "not_a_card": false,
+        "accepts": [
+          "disability"
+        ],
+        "bring_along": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D4",
+        "kind": "paper",
+        "line": "P4",
+        "words": "Certificate issued by a Competent Government Doctor in case of Permanent Disability",
+        "who": "helped",
+        "not_a_card": false,
+        "accepts": [
+          "disability"
+        ],
+        "bring_along": false,
+        "only_if": []
+      }
+    }
+  ]
+}

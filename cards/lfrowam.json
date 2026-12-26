@@ -1,0 +1,360 @@
+{
+  "slug": "lfrowam",
+  "hash": "45d39a93a711287f692fe058a2ccb7848edb2bb3240cba21fb39e46a1b19f208",
+  "rules": [
+    {
+      "id": "R1",
+      "line": "E1",
+      "words": "The applicant must be a resident of Uttarakhand.",
+      "who": "helped",
+      "field": "state",
+      "test": "is",
+      "value": "Uttarakhand",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R2",
+      "line": "E3",
+      "words": "ITI (Electronics) or its equivalent along with 2 years of relevant experience; or",
+      "who": "helped",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "qualification",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R3",
+      "line": "E4",
+      "words": "Diploma in Electronics, Instrumentation, or Electrical Engineering with 1 year of relevant experience; or",
+      "who": "helped",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "qualification",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R4",
+      "line": "E5",
+      "words": "B.Sc. degree with Physics and 1 year of relevant experience; or",
+      "who": "helped",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "qualification",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R5",
+      "line": "E6",
+      "words": "B.E./B.Tech degree in Electrical, Electronics, or Instrumentation Engineering.",
+      "who": "helped",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "qualification",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    }
+  ],
+  "papers": [
+    {
+      "id": "D1",
+      "line": "P1",
+      "words": "Aadhaar card",
+      "who": "helped",
+      "accepts": [
+        "aadhaar"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D2",
+      "line": "P2",
+      "words": "PAN card",
+      "who": "helped",
+      "accepts": [
+        "pan"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D3",
+      "line": "P3",
+      "words": "Proof of premises ownership (such as electricity bill, rent agreement/registry copy)",
+      "who": "helped",
+      "accepts": [
+        "residence",
+        "land"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D4",
+      "line": "P4",
+      "words": "Educational qualification and experience certificates",
+      "who": "helped",
+      "accepts": [
+        "other:Educational qualification and experience certificates"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D5",
+      "line": "P5",
+      "words": "Any other relevant documents",
+      "who": "helped",
+      "accepts": [
+        "other:Any other relevant documents"
+      ],
+      "bring_along": true,
+      "only_if": []
+    }
+  ],
+  "left_out": [
+    {
+      "line": "About: 'a government-approved license is issued to repairers of weights and measuring instruments...'",
+      "reason": "Describes the scheme's purpose only; not a rule the applicant must meet."
+    },
+    {
+      "line": "B1",
+      "reason": "Describes what the scheme gives and fees payable on it; no fee amount or field in the scheme text, and it is not an eligibility rule. Not carded."
+    },
+    {
+      "line": "E2",
+      "reason": "Lead-in sentence only; its meaning is carried by the four qualification cards (E3-E6), which share the same either name 'qualification'. No separate card."
+    }
+  ],
+  "conflict": [],
+  "elsewhere": [],
+  "disputes": [
+    {
+      "words": "ITI (Electronics) or its equivalent along with 2 years of relevant experience; or",
+      "rule": {
+        "line": "E3",
+        "words": "ITI (Electronics) or its equivalent along with 2 years of relevant experience; or",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "can_change": false,
+        "extra": false,
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "id": "R2",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R2",
+        "kind": "rule",
+        "line": "E3",
+        "words": "ITI (Electronics) or its equivalent along with 2 years of relevant experience; or",
+        "who": "helped",
+        "not_a_card": false,
+        "either": "qualification",
+        "field": "other",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "R2",
+        "kind": "rule",
+        "line": "E3",
+        "words": "ITI (Electronics) or its equivalent along with 2 years of relevant experience; or",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "not_a_card": false,
+        "can_change": false,
+        "extra": false,
+        "either": "qualification",
+        "only_if": [],
+        "value": "",
+        "value_2": "",
+        "values": []
+      }
+    },
+    {
+      "words": "Diploma in Electronics, Instrumentation, or Electrical Engineering with 1 year of relevant experience; or",
+      "rule": {
+        "line": "E4",
+        "words": "Diploma in Electronics, Instrumentation, or Electrical Engineering with 1 year of relevant experience; or",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "can_change": false,
+        "extra": false,
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "id": "R3",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R3",
+        "kind": "rule",
+        "line": "E4",
+        "words": "Diploma in Electronics, Instrumentation, or Electrical Engineering with 1 year of relevant experience; or",
+        "who": "helped",
+        "not_a_card": false,
+        "either": "qualification",
+        "field": "other",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "R3",
+        "kind": "rule",
+        "line": "E4",
+        "words": "Diploma in Electronics, Instrumentation, or Electrical Engineering with 1 year of relevant experience; or",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "not_a_card": false,
+        "can_change": false,
+        "extra": false,
+        "either": "qualification",
+        "only_if": [],
+        "value": "",
+        "value_2": "",
+        "values": []
+      }
+    },
+    {
+      "words": "B.Sc. degree with Physics and 1 year of relevant experience; or",
+      "rule": {
+        "line": "E5",
+        "words": "B.Sc. degree with Physics and 1 year of relevant experience; or",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "can_change": false,
+        "extra": false,
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "id": "R4",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R4",
+        "kind": "rule",
+        "line": "E5",
+        "words": "B.Sc. degree with Physics and 1 year of relevant experience; or",
+        "who": "helped",
+        "not_a_card": false,
+        "either": "qualification",
+        "field": "other",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "R4",
+        "kind": "rule",
+        "line": "E5",
+        "words": "B.Sc. degree with Physics and 1 year of relevant experience; or",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "not_a_card": false,
+        "can_change": false,
+        "extra": false,
+        "either": "qualification",
+        "only_if": [],
+        "value": "",
+        "value_2": "",
+        "values": []
+      }
+    },
+    {
+      "words": "B.E./B.Tech degree in Electrical, Electronics, or Instrumentation Engineering.",
+      "rule": {
+        "line": "E6",
+        "words": "B.E./B.Tech degree in Electrical, Electronics, or Instrumentation Engineering.",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "can_change": false,
+        "extra": false,
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "id": "R5",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R5",
+        "kind": "rule",
+        "line": "E6",
+        "words": "B.E./B.Tech degree in Electrical, Electronics, or Instrumentation Engineering.",
+        "who": "helped",
+        "not_a_card": false,
+        "either": "qualification",
+        "field": "other",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "R5",
+        "kind": "rule",
+        "line": "E6",
+        "words": "B.E./B.Tech degree in Electrical, Electronics, or Instrumentation Engineering.",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "not_a_card": false,
+        "can_change": false,
+        "extra": false,
+        "either": "qualification",
+        "only_if": [],
+        "value": "",
+        "value_2": "",
+        "values": []
+      }
+    }
+  ]
+}

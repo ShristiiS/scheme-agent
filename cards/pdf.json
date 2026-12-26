@@ -1,0 +1,37 @@
+{
+  "slug": "pdf",
+  "hash": "c4a6886d6abf23c85f082400265d3fa35c7accd032976d818958c3e54c4f797d",
+  "fits": false,
+  "why_not": "R1 \"should be 35 years\" is ambiguous (exact or upper limit); R2 grade limit has no exact field; D7 \"for employed candidates\" condition has no matching field.",
+  "rules": [],
+  "papers": [],
+  "left_out": [
+    {
+      "line": "B1",
+      "reason": "Monthly stipend amounts and tiers by academic status are what the scheme gives, not conditions for getting the scheme. The tier conditions (Ph.D. thesis submitted, Ph.D. held, Ph.D. plus two years research experience for external applicants) do not map to any field exactly."
+    },
+    {
+      "line": "B5",
+      "reason": "One-time academic allowance and accommodation/HRA are benefits, not eligibility."
+    },
+    {
+      "line": "about: tenure of maximum two years",
+      "reason": "What the scheme gives (duration), not a card."
+    },
+    {
+      "line": "about: subject to annual progress reviews",
+      "reason": "Procedure after selection, not an eligibility rule."
+    },
+    {
+      "line": "about: competitive stipend, research opportunities",
+      "reason": "Benefits description, not a card."
+    },
+    {
+      "line": "for: Individual",
+      "reason": "Scheme metadata, not a rule for the applicant."
+    }
+  ],
+  "conflict": [],
+  "elsewhere": [],
+  "disputes": []
+}

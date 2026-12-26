@@ -71,3 +71,4 @@ description: Proves whether a person meets each rule and paper of a scheme.
 45. If a limit is only for an extra benefit, it does not decide who can get the scheme. Leave it out.
     Real: a loan is open to all sanitation workers, but only families up to 4.5 lakh get the interest back.
 46. If you are asked to look again, read the scheme's words and the facts from the start. Do not simply agree, and do not simply defend your first mark.
+47. If a scheme has different rules for different people, use only the rules for this person. Put the others in left_out, and say who they are for. If you do not know which rules are theirs, mark them unknown and ask.

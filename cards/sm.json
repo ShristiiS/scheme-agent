@@ -1,0 +1,389 @@
+{
+  "slug": "sm",
+  "hash": "e28142b8776b23d4149f22d3e7279d03a75a36f28dc7ba5695a2aca6396a5157",
+  "fits": true,
+  "why_not": "",
+  "rules": [
+    {
+      "id": "R1",
+      "line": "E1",
+      "words": "The unorganized workers who want to become members should be residing in West Bengal",
+      "who": "helped",
+      "field": "state",
+      "test": "is",
+      "value": "West Bengal",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R2",
+      "line": "E2",
+      "words": "They should be between the age of 18 to 60 years.",
+      "who": "helped",
+      "field": "age",
+      "test": "between",
+      "value": 18,
+      "value_2": 60,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R3",
+      "line": "E3",
+      "words": "The family income should not exceed 65 thousand rupees per month.",
+      "who": "family",
+      "field": "yearly_income",
+      "test": "at_most",
+      "value": 780000,
+      "value_2": null,
+      "either": "income_limit",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R4",
+      "line": "E4",
+      "words": "There is no income ceiling for construction workers and transport workers.",
+      "who": "helped",
+      "field": "other",
+      "test": "is",
+      "value": "construction or transport worker",
+      "value_2": null,
+      "either": "income_limit",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R5",
+      "line": "B4",
+      "words": "for the applicants registered for at least one year",
+      "who": "parent",
+      "field": "other",
+      "test": "yes",
+      "value": "registered under this scheme for at least one year",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": true
+    },
+    {
+      "id": "R6",
+      "line": "B4",
+      "words": "The government provides financial assistance to the children of beneficiaries who pursue higher studies",
+      "who": "helped",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    }
+  ],
+  "papers": [
+    {
+      "id": "D1",
+      "line": "P2",
+      "words": "Identity Proof",
+      "who": "helped",
+      "accepts": [
+        "identity"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D2",
+      "line": "P3",
+      "words": "Income Proof",
+      "who": "helped",
+      "accepts": [
+        "income"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D3",
+      "line": "P4",
+      "words": "Employment details",
+      "who": "helped",
+      "accepts": [
+        "other:Employment details"
+      ],
+      "bring_along": false,
+      "only_if": []
+    }
+  ],
+  "left_out": [
+    {
+      "line": "B1",
+      "reason": "Heading only, not a rule."
+    },
+    {
+      "line": "B2",
+      "reason": "Describes what the scheme gives, not a condition."
+    },
+    {
+      "line": "B3",
+      "reason": "Describes what the scheme gives, not a condition."
+    },
+    {
+      "line": "B4",
+      "reason": "Describes what the scheme gives, not a condition."
+    },
+    {
+      "line": "B5",
+      "reason": "Describes what the scheme gives; registration itself is not a separate card."
+    },
+    {
+      "line": "P1",
+      "reason": "Explanatory note saying the document list is unofficial; the listed papers are kept as cards but the note itself is not a rule."
+    },
+    {
+      "line": "about: government issued Samajik Mukti cards to unorganised sector workers",
+      "reason": "Background description, not a rule."
+    }
+  ],
+  "conflict": [],
+  "elsewhere": [],
+  "disputes": [
+    {
+      "words": "for the applicants registered for at least one year",
+      "rule": {
+        "line": "B4",
+        "words": "for the applicants registered for at least one year",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "value": "registered under this scheme for at least one year",
+        "can_change": false,
+        "extra": true,
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "id": "R5",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R5",
+        "kind": "rule",
+        "line": "B4",
+        "words": "for the applicants registered for at least one year",
+        "who": "parent",
+        "field": "other",
+        "test": "is",
+        "value": "registered under the scheme for at least one year",
+        "extra": true,
+        "can_change": false,
+        "not_a_card": false,
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": []
+      },
+      "final": {
+        "id": "R5",
+        "kind": "rule",
+        "line": "B4",
+        "words": "for the applicants registered for at least one year",
+        "who": "parent",
+        "field": "other",
+        "test": "yes",
+        "value": "registered under this scheme for at least one year",
+        "not_a_card": false,
+        "can_change": false,
+        "extra": true,
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": []
+      }
+    },
+    {
+      "words": "The government provides financial assistance to the children of beneficiaries who pursue higher studies",
+      "rule": {
+        "line": "B4",
+        "words": "The government provides financial assistance to the children of beneficiaries who pursue higher studies",
+        "who": "family",
+        "field": "other",
+        "test": "yes",
+        "value": "children of beneficiaries pursuing higher studies",
+        "can_change": false,
+        "extra": true,
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "id": "R6",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R6",
+        "kind": "rule",
+        "line": "B4",
+        "words": "The government provides financial assistance to the children of beneficiaries who pursue higher studies",
+        "who": "helped",
+        "field": "other",
+        "test": "is",
+        "value": "child of a beneficiary pursuing higher studies",
+        "extra": false,
+        "can_change": false,
+        "not_a_card": false,
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": []
+      },
+      "final": {
+        "id": "R6",
+        "line": "B4",
+        "words": "The government provides financial assistance to the children of beneficiaries who pursue higher studies",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "can_change": false,
+        "extra": false,
+        "kind": "rule"
+      }
+    },
+    {
+      "words": "Identity Proof",
+      "rule": {
+        "line": "P2",
+        "words": "Identity Proof",
+        "who": "helped",
+        "accepts": [
+          "identity"
+        ],
+        "bring_along": false,
+        "only_if": [],
+        "id": "D1",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D1",
+        "kind": "paper",
+        "line": "P2",
+        "words": "Identity Proof",
+        "who": "helped",
+        "accepts": [
+          "identity"
+        ],
+        "bring_along": true,
+        "not_a_card": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D1",
+        "kind": "paper",
+        "line": "P2",
+        "words": "Identity Proof",
+        "who": "helped",
+        "accepts": [
+          "identity"
+        ],
+        "bring_along": false,
+        "not_a_card": false,
+        "only_if": []
+      }
+    },
+    {
+      "words": "Income Proof",
+      "rule": {
+        "line": "P3",
+        "words": "Income Proof",
+        "who": "helped",
+        "accepts": [
+          "income"
+        ],
+        "bring_along": false,
+        "only_if": [],
+        "id": "D2",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D2",
+        "kind": "paper",
+        "line": "P3",
+        "words": "Income Proof",
+        "who": "helped",
+        "accepts": [
+          "income"
+        ],
+        "bring_along": true,
+        "not_a_card": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D2",
+        "kind": "paper",
+        "line": "P3",
+        "words": "Income Proof",
+        "who": "helped",
+        "accepts": [
+          "income"
+        ],
+        "bring_along": false,
+        "not_a_card": false,
+        "only_if": []
+      }
+    },
+    {
+      "words": "Employment details",
+      "rule": {
+        "line": "P4",
+        "words": "Employment details",
+        "who": "helped",
+        "accepts": [
+          "other:Employment details"
+        ],
+        "bring_along": false,
+        "only_if": [],
+        "id": "D3",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D3",
+        "kind": "paper",
+        "line": "P4",
+        "words": "Employment details",
+        "who": "helped",
+        "accepts": [
+          "other:Employment details"
+        ],
+        "bring_along": true,
+        "not_a_card": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D3",
+        "kind": "paper",
+        "line": "P4",
+        "words": "Employment details",
+        "who": "helped",
+        "accepts": [
+          "other:Employment details"
+        ],
+        "bring_along": false,
+        "not_a_card": false,
+        "only_if": []
+      }
+    }
+  ]
+}

@@ -24,7 +24,12 @@ COMMON = set("a an and any are as at be by for from has have he her his i if in 
 
 
 def _clean(text):
-    text = html.unescape(text or "")
+    text = text or ""
+    for _ in range(60):
+        nxt = html.unescape(text)
+        if nxt == text:
+            break
+        text = nxt
     text = re.sub(r"<br\s*/?>|&nbsp;", "\n", text)
     text = re.sub(r"\n\s*\n+", "\n", text).strip()
     return "" if text.lower() == "null" else text

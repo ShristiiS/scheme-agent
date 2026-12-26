@@ -1,0 +1,371 @@
+{
+  "slug": "majgvy",
+  "hash": "6d1597dd05a609b43a456bc0e6ec7a653c983d52c2093cb49c22953267096b1a",
+  "rules": [
+    {
+      "id": "R1",
+      "line": "E3",
+      "words": "The applicant should belong to a Scheduled Tribe community.",
+      "who": "helped",
+      "field": "caste",
+      "test": "is",
+      "value": "ST",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R2",
+      "line": "E10",
+      "words": "The applicant should belong to a Scheduled Tribe community.",
+      "who": "helped",
+      "field": "caste",
+      "test": "is",
+      "value": "ST",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R3",
+      "line": "E4",
+      "words": "The applicant's village should have at least 80% tribal population.",
+      "who": "helped",
+      "field": "other",
+      "test": "at_least",
+      "value": "80% tribal population in village",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R4",
+      "line": "E11",
+      "words": "The applicant's village should have at least 80% tribal population.",
+      "who": "helped",
+      "field": "other",
+      "test": "at_least",
+      "value": "80% tribal population in village",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R5",
+      "line": "E5",
+      "words": "The village should be included in the list of selected villages under the scheme.",
+      "who": "helped",
+      "field": "other",
+      "test": "is",
+      "value": "village included in list of selected villages under the scheme",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R6",
+      "line": "E12",
+      "words": "The village should be included in the list of selected villages under the scheme.",
+      "who": "helped",
+      "field": "other",
+      "test": "is",
+      "value": "village included in list of selected villages under the scheme",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R7",
+      "line": "E2",
+      "words": "The group must be selected by the Gram Sabha.",
+      "who": "helped",
+      "field": "other",
+      "test": "is",
+      "value": "group selected by the Gram Sabha",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R8",
+      "line": "B1",
+      "words": "Financial support of ₹1,00,000/- to women self-help groups (SHGs) in selected villages as a grant.",
+      "who": "helped",
+      "field": "other",
+      "test": "yes",
+      "value": "women self-help groups (SHGs) in selected villages",
+      "value_2": null,
+      "either": "SHG path",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R9",
+      "line": "E7",
+      "words": "The applicant should be an unemployed educated youth.",
+      "who": "helped",
+      "field": "unemployed",
+      "test": "yes",
+      "value": "yes",
+      "value_2": null,
+      "either": "youth path",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R10",
+      "line": "E8",
+      "words": "The applicant must have passed at least 10th grade.",
+      "who": "helped",
+      "field": "education_done",
+      "test": "at_least",
+      "value": "class 10",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    }
+  ],
+  "papers": [
+    {
+      "id": "D1",
+      "line": "P1",
+      "words": "Scheduled Tribe Certificate.",
+      "who": "helped",
+      "accepts": [
+        "caste"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D2",
+      "line": "P2",
+      "words": "Address Proof (Aadhaar Card, Voter ID, etc.).",
+      "who": "helped",
+      "accepts": [
+        "aadhaar",
+        "identity",
+        "residence"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D3",
+      "line": "P3",
+      "words": "Educational Certificate (minimum 10th-grade pass).",
+      "who": "helped",
+      "accepts": [
+        "other:Educational Certificate (minimum 10th-grade pass)."
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D4",
+      "line": "P4",
+      "words": "SHG Registration Certificate (for SHGs applying for grants).",
+      "who": "helped",
+      "accepts": [
+        "other:SHG Registration Certificate (for SHGs applying for grants)."
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D5",
+      "line": "P5",
+      "words": "Gram Sabha Resolution Document (for selected SHGs or villages).",
+      "who": "helped",
+      "accepts": [
+        "other:Gram Sabha Resolution Document (for selected SHGs or villages)."
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D6",
+      "line": "P6",
+      "words": "Training Certificate (if applicable).",
+      "who": "helped",
+      "accepts": [
+        "other:Training Certificate (if applicable)."
+      ],
+      "bring_along": true,
+      "only_if": []
+    },
+    {
+      "id": "D7",
+      "line": "P7",
+      "words": "Bank Account Details.",
+      "who": "helped",
+      "accepts": [
+        "bank"
+      ],
+      "bring_along": false,
+      "only_if": []
+    }
+  ],
+  "left_out": [
+    {
+      "line": "E1",
+      "reason": "Heading only, not a rule."
+    },
+    {
+      "line": "E6",
+      "reason": "Heading only, not a rule. It names the youth self-employment path whose conditions are E7 to E12."
+    },
+    {
+      "line": "E9",
+      "reason": "Priority preference (vocational training), not an eligibility condition. It does not block anyone, so no card."
+    },
+    {
+      "line": "B1",
+      "reason": "The grant amount is what the scheme gives, not a condition. Only the words 'women self-help groups' were turned into a gender card."
+    },
+    {
+      "line": "B2",
+      "reason": "Assistance amount (up to ₹2,00,000) is a benefit, not a card. 'Unemployed educated youth' is covered by the E7 and E8 cards."
+    },
+    {
+      "line": "B3",
+      "reason": "Benefits only (health camps, lac/minor forest produce purchase, training, marketing linkage, village plans). No eligibility limit, so no card."
+    },
+    {
+      "line": "Two eligibility paths (SHG and youth self-employment)",
+      "reason": "The scheme says these are two separate paths, so a person should qualify by one or the other. The card format cannot express this 'either path' with several cards per path. As written, all cards above are plain AND cards, which wrongly requires SHG-only and youth-only conditions together. Needs review before use. The group cards (E2, B1 gender) belong to the SHG path; E7 and E8 belong to the youth path; E3/E4/E5 (and E10/E11/E12) are repeated in both paths."
+    },
+    {
+      "line": "P4",
+      "reason": "Papers are for SHGs applying for grants and selected SHGs or villages. The group is named, but no field fits, so they are kept as other with the words, and the condition is not carried into only_if."
+    }
+  ],
+  "conflict": [],
+  "elsewhere": [],
+  "disputes": [
+    {
+      "words": "Financial support of ₹1,00,000/- to women self-help groups (SHGs) in selected villages as a grant.",
+      "rule": {
+        "line": "B1",
+        "words": "Financial support of ₹1,00,000/- to women self-help groups (SHGs) in selected villages as a grant.",
+        "who": "helped",
+        "field": "gender",
+        "test": "is",
+        "value": "female",
+        "can_change": false,
+        "extra": false,
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "id": "R8",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R8",
+        "kind": "rule",
+        "line": "B1",
+        "words": "Financial support of ₹1,00,000/- to women self-help groups (SHGs) in selected villages as a grant.",
+        "who": "helped",
+        "not_a_card": false,
+        "field": "other",
+        "test": "yes",
+        "value": "women self-help groups (SHGs) in selected villages",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": []
+      },
+      "final": {
+        "id": "R8",
+        "kind": "rule",
+        "line": "B1",
+        "words": "Financial support of ₹1,00,000/- to women self-help groups (SHGs) in selected villages as a grant.",
+        "who": "helped",
+        "not_a_card": false,
+        "field": "other",
+        "test": "yes",
+        "value": "women self-help groups (SHGs) in selected villages",
+        "can_change": false,
+        "extra": false,
+        "either": "SHG path",
+        "value_2": "",
+        "values": [],
+        "only_if": []
+      }
+    },
+    {
+      "words": "The applicant should be an unemployed educated youth.",
+      "rule": {
+        "line": "E7",
+        "words": "The applicant should be an unemployed educated youth.",
+        "who": "helped",
+        "field": "unemployed",
+        "test": "yes",
+        "can_change": false,
+        "extra": false,
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "id": "R9",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R9",
+        "kind": "rule",
+        "line": "E7",
+        "words": "The applicant should be an unemployed educated youth.",
+        "who": "helped",
+        "not_a_card": false,
+        "field": "unemployed",
+        "test": "yes",
+        "value": "yes",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": []
+      },
+      "final": {
+        "id": "R9",
+        "kind": "rule",
+        "line": "E7",
+        "words": "The applicant should be an unemployed educated youth.",
+        "who": "helped",
+        "not_a_card": false,
+        "field": "unemployed",
+        "test": "yes",
+        "value": "yes",
+        "can_change": false,
+        "extra": false,
+        "either": "youth path",
+        "value_2": "",
+        "values": [],
+        "only_if": []
+      }
+    }
+  ]
+}
