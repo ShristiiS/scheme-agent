@@ -1,0 +1,218 @@
+{
+  "slug": "lbssf-els",
+  "hash": "fa89a2f7c2da33ad1b008bae08daefbc33d426c51ce6cd0ff23db09b25c8b5f2",
+  "rules": [
+    {
+      "id": "R1",
+      "line": "E2",
+      "words": "1. Safai Karamcharis (including Waste pickers), identified Manual Scavengers and their dependents.",
+      "who": "helped",
+      "field": "other",
+      "test": "is",
+      "value": "Safai Karamcharis (including Waste pickers), identified Manual Scavengers and their dependents",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R2",
+      "line": "E3",
+      "words": "1. Registered co-operative societies of the target group.",
+      "who": "helped",
+      "field": "other",
+      "test": "is",
+      "value": "Registered co-operative societies of the target group",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R3",
+      "line": "E4",
+      "words": "1. Legally constituted association/firm promoted by the target group, and",
+      "who": "helped",
+      "field": "other",
+      "test": "is",
+      "value": "Legally constituted association/firm promoted by the target group",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R4",
+      "line": "B2",
+      "words": "The interest on an education loan (for study in India) is reimbursable under the scheme of Ministry of Education , Government of India to the beneficiaries whose family annual income is upto 4.50 lac per annum.",
+      "who": "family",
+      "field": "yearly_income",
+      "test": "at_most",
+      "value": 450000,
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": true
+    }
+  ],
+  "papers": [
+    {
+      "id": "D1",
+      "line": "P2",
+      "words": "Aadhaar Card",
+      "who": "helped",
+      "accepts": [
+        "aadhaar"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D2",
+      "line": "P3",
+      "words": "Income certificate",
+      "who": "family",
+      "accepts": [
+        "income"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D3",
+      "line": "P4",
+      "words": "Caste certificate",
+      "who": "helped",
+      "accepts": [
+        "caste"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D4",
+      "line": "P5",
+      "words": "Bank account statement",
+      "who": "helped",
+      "accepts": [
+        "bank"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D5",
+      "line": "P6",
+      "words": "Educational Certificates",
+      "who": "helped",
+      "accepts": [
+        "other:Educational Certificates"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D6",
+      "line": "E5",
+      "words": "Persons, who produce a certificate from local Revenue Officer/local Municipal Officer/Cantonment Executive Officer/ Railway Officer, Head of the Govt. Departments (i.e. Schools, Colleges, Forest, Health, Education, Animal Husbandry) having rank not less than Gazetted Officer, Elected Members of the Municipal Body, Pradhan of Gram Panchayats, and Regional Managers of Regional Rural Banks (RRBs)/Public Sector Banks (PSBs).",
+      "who": "helped",
+      "accepts": [
+        "other:certificate from local Revenue Officer, Municipal Officer, Cantonment Executive Officer, Railway Officer, Govt. Department head, Municipal Body member, Pradhan, or RRB/PSB Regional Manager"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D7",
+      "line": "E6",
+      "words": "Mukhia/ Sarpanch/ President or any other authority equivalent to Pradhan of Gram Panchayat for the issue of Occupation Certificate to Safai Karamcharis/ dependents",
+      "who": "helped",
+      "accepts": [
+        "other:Occupation Certificate issued by Mukhia/Sarpanch/President or equivalent Gram Panchayat authority (or head of Municipal Body without Gazetted Officers)"
+      ],
+      "bring_along": false,
+      "only_if": []
+    }
+  ],
+  "left_out": [
+    {
+      "line": "E1",
+      "reason": "Preamble sentence saying who is considered eligible; it repeats the lists in E2 to E6 and is not a separate rule."
+    },
+    {
+      "line": "P1",
+      "reason": "This is a heading for the list of papers, not a paper itself."
+    },
+    {
+      "line": "B2",
+      "reason": "Benefit amounts and rates, not eligibility limits. No field fits a loan amount or interest rate, so they are not checkable cards here."
+    },
+    {
+      "line": "B4",
+      "reason": "Repayment terms are a benefit description, not an eligibility rule."
+    },
+    {
+      "line": "B6",
+      "reason": "Moratorium is a benefit term, not an eligibility rule."
+    },
+    {
+      "line": "B8",
+      "reason": "Describes what the loan may cover, a benefit description, not an eligibility rule."
+    },
+    {
+      "line": "E5",
+      "reason": "Exemption tied to a named list; no field or paper type can check whether a name is on the final list. Needs a decision from the team."
+    }
+  ],
+  "conflict": [],
+  "elsewhere": [],
+  "disputes": [
+    {
+      "words": "Income certificate",
+      "rule": {
+        "line": "P3",
+        "words": "Income certificate",
+        "who": "family",
+        "accepts": [
+          "income"
+        ],
+        "bring_along": false,
+        "only_if": [],
+        "id": "D2",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D2",
+        "kind": "paper",
+        "line": "P3",
+        "words": "Income certificate",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "accepts": [
+          "income"
+        ],
+        "bring_along": false,
+        "not_a_card": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D2",
+        "kind": "paper",
+        "line": "P3",
+        "words": "Income certificate",
+        "who": "family",
+        "accepts": [
+          "income"
+        ],
+        "bring_along": false,
+        "only_if": [],
+        "not_a_card": false
+      }
+    }
+  ]
+}

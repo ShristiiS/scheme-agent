@@ -1,0 +1,247 @@
+{
+  "slug": "ssws",
+  "hash": "14d703d4a109e583b3cd4e0761834d93e1a8b8fcca4c30fcefc6b5722eaa7b0c",
+  "rules": [
+    {
+      "id": "R1",
+      "line": "E1",
+      "words": "The applicant should be a female.",
+      "who": "helped",
+      "field": "gender",
+      "test": "is",
+      "value": "female",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R2",
+      "line": "E2",
+      "words": "The applicant should be a widowed, divorced, unmarried woman.",
+      "who": "helped",
+      "field": "marital",
+      "test": "one_of",
+      "value": [
+        "widowed",
+        "divorced",
+        "unmarried"
+      ],
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R3",
+      "line": "E3",
+      "words": "The applicant should belong to a religious minority community as defined in the Government Order.",
+      "who": "helped",
+      "field": "minority",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R4",
+      "line": "E4",
+      "words": "The applicant should be a permanent resident of Karnataka.",
+      "who": "helped",
+      "field": "state",
+      "test": "is",
+      "value": "Karnataka",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R5",
+      "line": "E4",
+      "words": "The applicant should be a permanent resident of Karnataka.",
+      "who": "helped",
+      "field": "permanent_resident",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R6",
+      "line": "E5",
+      "words": "The applicant's age should be between 18 to 55 years.",
+      "who": "helped",
+      "field": "age",
+      "test": "between",
+      "value": 18,
+      "value_2": 55,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R7",
+      "line": "E6",
+      "words": "The annual family income of the applicant from all sources should be below ₹3,50,000/-.",
+      "who": "family",
+      "field": "yearly_income",
+      "test": "below",
+      "value": 350000,
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R8",
+      "line": "E7",
+      "words": "The applicant's family member should not be a State/Central Government employee.",
+      "who": "family",
+      "field": "govt_employee",
+      "test": "no",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R9",
+      "line": "E8",
+      "words": "The applicant or family members should not have availed of benefits under any other scheme (Excluding the Arivu Scheme) of the KMDCL in the last 5 years.",
+      "who": "family",
+      "field": "other",
+      "test": "no",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    }
+  ],
+  "papers": [
+    {
+      "id": "D1",
+      "line": "P1",
+      "words": "Project Report.",
+      "who": "helped",
+      "accepts": [
+        "other:Project Report."
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D2",
+      "line": "P2",
+      "words": "Caste/Minority Certificate (issued by the competent authority).",
+      "who": "helped",
+      "accepts": [
+        "caste",
+        "other:Minority Certificate"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D3",
+      "line": "P3",
+      "words": "Income Certificate (issued by the competent authority).",
+      "who": "family",
+      "accepts": [
+        "income"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D4",
+      "line": "P4",
+      "words": "Copy of Aadhaar as Residential Proof.",
+      "who": "helped",
+      "accepts": [
+        "aadhaar"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D5",
+      "line": "P5",
+      "words": "Copy of Bank Passbook.",
+      "who": "helped",
+      "accepts": [
+        "bank"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D6",
+      "line": "P6",
+      "words": "Self-Declaration Form from Surety.",
+      "who": "helped",
+      "accepts": [
+        "other:Self-Declaration Form from Surety"
+      ],
+      "bring_along": true,
+      "only_if": []
+    },
+    {
+      "id": "D7",
+      "line": "P7",
+      "words": "Self-Declaration Form.",
+      "who": "helped",
+      "accepts": [
+        "other:Self-Declaration Form"
+      ],
+      "bring_along": true,
+      "only_if": []
+    }
+  ],
+  "left_out": [
+    {
+      "line": "B1",
+      "reason": "Heading only; no condition or limit."
+    },
+    {
+      "line": "B2",
+      "reason": "Describes the benefit amount, not an eligibility rule or paper, so no card. No limit is stated on it."
+    },
+    {
+      "line": "E8",
+      "reason": "Card E8 uses field other because gets_similar_help loses the KMDCL, Arivu Scheme exception and 5-year window. Needs review of the field choice."
+    }
+  ],
+  "conflict": [
+    {
+      "kind": "other_scheme",
+      "words": "Select the scheme \"Sikhligar’s Community Development Scheme\"",
+      "reason": "Application steps direct the user to select a different scheme, not this Shramashakthi scheme.",
+      "id": "C1"
+    }
+  ],
+  "elsewhere": [
+    {
+      "kind": "other_document",
+      "words": "as defined in the Government Order",
+      "reason": "Minority community condition is defined in another document (a Government Order) that is not provided.",
+      "id": "C2"
+    }
+  ],
+  "disputes": []
+}

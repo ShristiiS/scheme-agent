@@ -1,0 +1,204 @@
+{
+  "slug": "mpmssc",
+  "hash": "2bbbc7d7f4eb25bfbd1a9d992c01c38331a6e55beee72df3421c2c732b61e432",
+  "rules": [
+    {
+      "id": "R1",
+      "line": "E1",
+      "words": "The applicant must be permanently settled in Mizoram.",
+      "who": "helped",
+      "field": "state",
+      "test": "is",
+      "value": "Mizoram",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R2",
+      "line": "E1",
+      "words": "The applicant must be permanently settled in Mizoram.",
+      "who": "helped",
+      "field": "permanent_resident",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R3",
+      "line": "E2",
+      "words": "The applicant must belong to Scheduled Caste.",
+      "who": "helped",
+      "field": "caste",
+      "test": "is",
+      "value": "SC",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R4",
+      "line": "E3",
+      "words": "The income of the parents/guardians of the applicant (from all sources) should not exceed ₹2,50,000/- per annum.",
+      "who": "family",
+      "field": "yearly_income",
+      "test": "at_most",
+      "value": 250000,
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R5",
+      "line": "E4",
+      "words": "The applicant's ongoing educational qualification must be between 11th Standard and Post-Doctoral Fellowship.",
+      "who": "helped",
+      "field": "education_now",
+      "test": "between",
+      "value": "class 11",
+      "value_2": "post-doctoral",
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    }
+  ],
+  "papers": [
+    {
+      "id": "D1",
+      "line": "P1",
+      "words": "Aadhaar Card.",
+      "who": "helped",
+      "accepts": [
+        "aadhaar"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D2",
+      "line": "P2",
+      "words": "Bank Account (self-account).",
+      "who": "helped",
+      "accepts": [
+        "bank"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D3",
+      "line": "P3",
+      "words": "Income certificate issued by competent authority (up to date).",
+      "who": "family",
+      "accepts": [
+        "income"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D4",
+      "line": "P4",
+      "words": "Previous year mark sheet.",
+      "who": "helped",
+      "accepts": [
+        "marksheet"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D5",
+      "line": "P5",
+      "words": "Permanent Residential Certificate (up to date).",
+      "who": "helped",
+      "accepts": [
+        "residence"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D6",
+      "line": "P6",
+      "words": "Scheduled Caste Certificate.",
+      "who": "helped",
+      "accepts": [
+        "caste"
+      ],
+      "bring_along": false,
+      "only_if": []
+    }
+  ],
+  "left_out": [
+    {
+      "line": "B1",
+      "reason": "Benefit description ('Financial assistance is provided to the students.'). It states what is given, not a condition the applicant must meet."
+    },
+    {
+      "line": "B2",
+      "reason": "Funding split between the Ministry of Tribal Affairs and the Government of Mizoram (90:10). Information about funding, not a rule for the applicant."
+    },
+    {
+      "line": "About: 'pursuing post-matriculation'",
+      "reason": "Objective statement that only explains E4 (education from 11th standard onward); not a separate card."
+    }
+  ],
+  "conflict": [],
+  "elsewhere": [],
+  "disputes": [
+    {
+      "words": "Income certificate issued by competent authority (up to date).",
+      "rule": {
+        "line": "P3",
+        "words": "Income certificate issued by competent authority (up to date).",
+        "who": "family",
+        "accepts": [
+          "income"
+        ],
+        "bring_along": false,
+        "only_if": [],
+        "id": "D3",
+        "kind": "paper"
+      },
+      "skeptic": {
+        "id": "D3",
+        "kind": "paper",
+        "line": "P3",
+        "words": "Income certificate issued by competent authority (up to date).",
+        "who": "parent",
+        "accepts": [
+          "income"
+        ],
+        "field": "other",
+        "not_a_card": false,
+        "bring_along": false,
+        "only_if": []
+      },
+      "final": {
+        "id": "D3",
+        "kind": "paper",
+        "line": "P3",
+        "words": "Income certificate issued by competent authority (up to date).",
+        "who": "family",
+        "not_a_card": false,
+        "accepts": [
+          "income"
+        ],
+        "bring_along": false,
+        "only_if": []
+      }
+    }
+  ]
+}

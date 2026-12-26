@@ -1,0 +1,502 @@
+{
+  "slug": "msssgc",
+  "hash": "7eab5f421a7de2d1b6fbc36183a2a2b64e584376ea489ad828a673347e4e5963",
+  "rules": [
+    {
+      "id": "R1",
+      "line": "E1",
+      "words": "The applicant should be a single girl child of her parents.",
+      "who": "helped",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R3",
+      "line": "E2",
+      "words": "The applicant should have secured 70% or more marks in CBSE class 10th examination.",
+      "who": "helped",
+      "field": "other",
+      "test": "at_least",
+      "value": "70% in CBSE class 10th examination",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R4",
+      "line": "E2",
+      "words": "studying in Class 11 or 12",
+      "who": "helped",
+      "field": "education_now",
+      "test": "one_of",
+      "value": [
+        "class 11",
+        "class 12"
+      ],
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R5",
+      "line": "E2",
+      "words": "in a CBSE-affiliated school.",
+      "who": "helped",
+      "field": "other",
+      "test": "is",
+      "value": "studying in a CBSE-affiliated school",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R6",
+      "line": "E3",
+      "words": "The applicant should have a tuition fee not exceeding ₹2,500 per month in class 10th.",
+      "who": "helped",
+      "field": "other",
+      "test": "at_most",
+      "value": "tuition fee not exceeding ₹2,500 per month in class 10th",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R7",
+      "line": "E3",
+      "words": "The applicant should have a tuition fee not exceeding ₹3,000 per month in classes 11th and 12th.",
+      "who": "helped",
+      "field": "other",
+      "test": "at_most",
+      "value": "tuition fee not exceeding ₹3,000 per month in classes 11th and 12th",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R8",
+      "line": "E3",
+      "words": "The applicant should have gross parental/family income not exceeding ₹8,00,000 per annum.",
+      "who": "family",
+      "field": "yearly_income",
+      "test": "at_most",
+      "value": 800000,
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R9",
+      "line": "E4",
+      "words": "The applicant should be an Indian National.",
+      "who": "helped",
+      "field": "citizen",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R10",
+      "line": "E5",
+      "words": "The applicant should continue her studies in classes 11th and 12th.",
+      "who": "helped",
+      "field": "education_now",
+      "test": "one_of",
+      "value": [
+        "class 11",
+        "class 12"
+      ],
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R11",
+      "line": "E6",
+      "words": "NRI students are eligible",
+      "who": "helped",
+      "field": "other",
+      "test": "is",
+      "value": "NRI student (alternative to Indian National, per E6)",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "R12",
+      "line": "E6",
+      "words": "their tuition fee should not exceed ₹6,000 per month.",
+      "who": "helped",
+      "field": "other",
+      "test": "at_most",
+      "value": "NRI student tuition fee not exceeding ₹6,000 per month",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    },
+    {
+      "id": "M1",
+      "line": "B2",
+      "words": "₹1,000 per month per student provided for a maximum period of 2 years (classes 11th and 12th)",
+      "who": "helped",
+      "field": "other",
+      "test": "yes",
+      "value": "",
+      "value_2": null,
+      "either": "",
+      "only_if": [],
+      "can_change": false,
+      "extra": false
+    }
+  ],
+  "papers": [
+    {
+      "id": "D1",
+      "line": "P1",
+      "words": "Passport Size Photograph and Scanned Signature",
+      "who": "helped",
+      "accepts": [
+        "other:Passport Size Photograph and Scanned Signature"
+      ],
+      "bring_along": true,
+      "only_if": []
+    },
+    {
+      "id": "D2",
+      "line": "P2",
+      "words": "Aadhaar Card",
+      "who": "helped",
+      "accepts": [
+        "aadhaar"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D3",
+      "line": "P3",
+      "words": "Admission Proof",
+      "who": "helped",
+      "accepts": [
+        "other:Admission Proof"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D4",
+      "line": "P4",
+      "words": "Student’s ID card",
+      "who": "helped",
+      "accepts": [
+        "other:Student’s ID card"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D5",
+      "line": "P5",
+      "words": "Class 10th Mark Sheet",
+      "who": "helped",
+      "accepts": [
+        "other:Class 10th Mark Sheet"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D6",
+      "line": "P6",
+      "words": "Class 11th Mark Sheet (For Renewal Cases)",
+      "who": "helped",
+      "accepts": [
+        "other:Class 11th Mark Sheet (For Renewal Cases)"
+      ],
+      "bring_along": true,
+      "only_if": []
+    },
+    {
+      "id": "D7",
+      "line": "P7",
+      "words": "Bank Account Details (Aadhaar-Linked)",
+      "who": "helped",
+      "accepts": [
+        "bank"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D8",
+      "line": "P8",
+      "words": "Fee Receipt Verified By School Principal",
+      "who": "helped",
+      "accepts": [
+        "other:Fee Receipt Verified By School Principal"
+      ],
+      "bring_along": false,
+      "only_if": []
+    },
+    {
+      "id": "D9",
+      "line": "P9",
+      "words": "Income Affidavit On ₹50 Stamp Paper (Self-Declaration By Parent) Affidavit Attested By Gazetted Officer / Sub-Divisional Magistrate / First-Class Magistrate",
+      "who": "parent",
+      "accepts": [
+        "income"
+      ],
+      "bring_along": true,
+      "only_if": []
+    }
+  ],
+  "left_out": [
+    {
+      "line": "E5",
+      "reason": "'All children born together (such as twins) are considered a single girl child.' only explains the single girl child rule (E1); not a separate card."
+    },
+    {
+      "line": "B2",
+      "reason": "Benefit amount and maximum 2-year period describe the help given, not an applicant rule; not checkable as eligibility."
+    },
+    {
+      "line": "B4",
+      "reason": "Mode of disbursement (ECS/NEFT) is a payment instruction, not an eligibility rule or paper."
+    },
+    {
+      "line": "B6",
+      "reason": "Validity up to class 12 and 'subject to renewal conditions' describes duration; renewal conditions are not spelled out, so no separate card was made."
+    },
+    {
+      "line": "B1",
+      "reason": "Section headings only, no rule content."
+    },
+    {
+      "line": "About",
+      "reason": "Scheme purpose statement, not a rule or paper."
+    }
+  ],
+  "conflict": [],
+  "elsewhere": [],
+  "disputes": [
+    {
+      "words": "The applicant should be a single girl child of her parents.",
+      "rule": {
+        "line": "E1",
+        "words": "The applicant should be a single girl child of her parents.",
+        "who": "helped",
+        "field": "other",
+        "test": "is",
+        "values": [],
+        "value": "single girl child of her parents",
+        "can_change": false,
+        "extra": false,
+        "value_2": "",
+        "either": "",
+        "only_if": [],
+        "id": "R1",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R1",
+        "kind": "rule",
+        "line": "E1",
+        "words": "The applicant should be a single girl child of her parents.",
+        "who": "helped",
+        "not_a_card": false,
+        "field": "other",
+        "test": "yes",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": []
+      },
+      "final": {
+        "id": "R1",
+        "line": "E1",
+        "words": "The applicant should be a single girl child of her parents.",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "can_change": false,
+        "extra": false,
+        "kind": "rule"
+      }
+    },
+    {
+      "words": "The applicant should be a single girl child of her parents.",
+      "rule": {
+        "line": "E1",
+        "words": "The applicant should be a single girl child of her parents.",
+        "who": "helped",
+        "field": "gender",
+        "test": "is",
+        "values": [],
+        "value": "female",
+        "can_change": false,
+        "extra": false,
+        "value_2": "",
+        "either": "",
+        "only_if": [],
+        "id": "R2",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R2",
+        "kind": "rule",
+        "line": "E1",
+        "words": "The applicant should be a single girl child of her parents.",
+        "who": "parent",
+        "not_a_card": false,
+        "field": "other",
+        "test": "yes",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": []
+      },
+      "final": null
+    },
+    {
+      "words": "The applicant should continue her studies in classes 11th and 12th.",
+      "rule": {
+        "line": "E5",
+        "words": "The applicant should continue her studies in classes 11th and 12th.",
+        "who": "helped",
+        "field": "other",
+        "test": "is",
+        "values": [],
+        "value": "continue studies in classes 11th and 12th",
+        "can_change": false,
+        "extra": false,
+        "value_2": "",
+        "either": "",
+        "only_if": [],
+        "id": "R10",
+        "kind": "rule"
+      },
+      "skeptic": {
+        "id": "R10",
+        "kind": "rule",
+        "line": "E5",
+        "words": "The applicant should continue her studies in classes 11th and 12th.",
+        "who": "helped",
+        "not_a_card": false,
+        "field": "education_now",
+        "test": "one_of",
+        "values": [
+          "class 11",
+          "class 12"
+        ],
+        "value": "",
+        "value_2": "",
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": []
+      },
+      "final": {
+        "id": "R10",
+        "kind": "rule",
+        "line": "E5",
+        "words": "The applicant should continue her studies in classes 11th and 12th.",
+        "who": "helped",
+        "not_a_card": false,
+        "field": "education_now",
+        "test": "one_of",
+        "values": [
+          "class 11",
+          "class 12"
+        ],
+        "value": "",
+        "value_2": "",
+        "either": "",
+        "only_if": [],
+        "can_change": false,
+        "extra": false,
+        "bring_along": false
+      }
+    },
+    {
+      "words": "₹1,000 per month per student provided for a maximum period of 2 years (classes 11th and 12th)",
+      "rule": {
+        "not_a_card": true,
+        "id": "M1",
+        "kind": "rule",
+        "line": "B2",
+        "words": "₹1,000 per month per student provided for a maximum period of 2 years (classes 11th and 12th)"
+      },
+      "skeptic": {
+        "line": "B2",
+        "kind": "rule",
+        "words": "₹1,000 per month per student provided for a maximum period of 2 years (classes 11th and 12th)",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "can_change": false,
+        "extra": false,
+        "either": "",
+        "only_if": [],
+        "id": "M1"
+      },
+      "final": {
+        "id": "M1",
+        "line": "B2",
+        "words": "₹1,000 per month per student provided for a maximum period of 2 years (classes 11th and 12th)",
+        "who": "helped",
+        "field": "other",
+        "test": "yes",
+        "value": "",
+        "value_2": "",
+        "values": [],
+        "either": "",
+        "only_if": [],
+        "can_change": false,
+        "extra": false,
+        "kind": "rule"
+      }
+    }
+  ]
+}
