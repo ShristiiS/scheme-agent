@@ -1,5 +1,5 @@
 """The engine that runs an agent, and the Rule agent."""
-import hashlib, json, os, re, sys, threading, time, urllib.error, urllib.request
+import hashlib, json, os, queue, re, sys, threading, time, urllib.error, urllib.request
 from schemes import read_scheme
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -43,6 +43,48 @@ def ask_ai(system, messages, tools):
     return reply
 
 
+SLOW = 45  # seconds. A reply that takes longer is usually stuck
+
+
+def _pay(reply):
+    u = reply["usage"]
+    new, saved = u.get("cache_creation_input_tokens") or 0, u.get("cache_read_input_tokens") or 0
+    with _count:
+        spent["in"] += u["input_tokens"] + new + saved
+        spent["out"] += u["output_tokens"]
+        spent["cost"] += (u["input_tokens"] + new * 1.25 + saved * 0.1) * PRICE_IN + u["output_tokens"] * PRICE_OUT
+
+
+def _post(body, headers):
+    """Send the question. When no answer comes in SLOW seconds, send it once more, and take the answer that comes first."""
+    came = queue.Queue()
+
+    def one():
+        try:
+            reply = json.load(urllib.request.urlopen(urllib.request.Request(API, body, headers), timeout=120))
+            _pay(reply)
+            came.put((reply, None))
+        except Exception as e:
+            came.put((None, e))
+
+    sent = failed = 0
+    while True:
+        if not sent:
+            threading.Thread(target=one, daemon=True).start()
+            sent = 1
+        try:
+            reply, error = came.get(timeout=SLOW if sent == 1 else None)
+        except queue.Empty:
+            threading.Thread(target=one, daemon=True).start()
+            sent = 2
+            continue
+        if error is None:
+            return reply
+        failed += 1
+        if failed == sent:
+            raise error
+
+
 def _ask_ai(system, messages, tools):
     # caching: text the AI has already read is charged at a tenth of the price
     keep = {"cache_control": {"type": "ephemeral"}}
@@ -54,14 +96,7 @@ def _ask_ai(system, messages, tools):
     headers = {"content-type": "application/json", "x-api-key": api_key(), "anthropic-version": "2023-06-01"}
     for attempt in range(3):
         try:
-            reply = json.load(urllib.request.urlopen(urllib.request.Request(API, body, headers), timeout=120))
-            u = reply["usage"]
-            new, saved = u.get("cache_creation_input_tokens") or 0, u.get("cache_read_input_tokens") or 0
-            with _count:
-                spent["in"] += u["input_tokens"] + new + saved
-                spent["out"] += u["output_tokens"]
-                spent["cost"] += (u["input_tokens"] + new * 1.25 + saved * 0.1) * PRICE_IN + u["output_tokens"] * PRICE_OUT
-            return reply
+            return _post(body, headers)
         except urllib.error.HTTPError as e:
             message = e.read().decode("utf-8", "replace")
             if e.code not in (429, 500, 502, 503, 529) or attempt == 2:

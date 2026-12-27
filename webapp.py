@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler
 from agents import api_key
 from schemes import SCHEMES, STATES
-from team import ALL_TABS, Case, finish, results, start
+from team import ALL_TABS, Case, finish, go_on, results, start
 from words import explain, language, translate
 
 LONGEST = 1200  # letters in one message
@@ -17,6 +17,7 @@ PAPERS = {"aadhaar": "Aadhaar card", "bank": "Bank passbook", "birth": "Birth ce
           "land": "Land papers", "labour": "Labour card", "death": "Death certificate"}
 OWN = ("aadhaar", "bank", "birth", "caste", "residence", "marksheet", "disability")  # papers of the person who needs the help
 FAMILY = ("income", "ration", "land")
+SHOW = False  # True only on your own computer: the agents' log is printed in the window
 _visits, _lock = {}, threading.Lock()
 
 
@@ -175,6 +176,8 @@ def last_event(case, lang, papers, log):
         said = translate(case.message, [d["ask"] for d in asks], write_in, log)
         return {"type": "questions", "state": pack(case, {"lang": lang}),
                 "questions": [{"ask": text, "kind": "number" if d["type"] == "number" else "yes_no", "for": d.get("for") or []} for d, text in zip(asks, said)]}
+    if case.status == "continue":
+        return {"type": "continue", "state": pack(case, {"lang": lang})}
     if case.status == "results":
         return show_results(case, write_in, log)
     if case.status == "answer":
@@ -188,11 +191,22 @@ def last_event(case, lang, papers, log):
 
 def work(data, address, send):
     """One request from start to end. send gets every event."""
-    log = lambda line: (lambda event: send({"type": "step", **event}) if event else None)(progress(str(line)))
+    began = time.time()
+
+    def log(line):
+        if SHOW:
+            print(f"{time.time() - began:5.0f}s {str(line).strip()[:170]}")
+        event = progress(str(line))
+        if event:
+            send({"type": "step", **event})
+
     lang = "hi" if data.get("lang") == "hi" else "en"
     if data.get("state"):
         case, kept = unpack(data["state"])
         lang = kept.get("lang") or lang
+        if case.status == "continue":
+            go_on(case, log)
+            return last_event(case, lang, None, log)
         given = data.get("answers") if isinstance(data.get("answers"), list) else []
         answers = []
         for n, d in enumerate(case.questions["details"]):
@@ -200,7 +214,7 @@ def work(data, address, send):
             fine = a.isdecimal() and len(a) <= 9 if d["type"] == "number" else a in ("yes", "no")
             answers.append(a if fine else "not_known")
         send({"type": "step", "agent": "manager", "key": "answers"})
-        finish(case, answers, {}, log=log)
+        finish(case, answers, {}, log=log, more=True)
     else:
         message, details, papers, tab = read_form(data)
         if not allowed(address):
@@ -208,7 +222,7 @@ def work(data, address, send):
         if language(message, lang) and not language(message, "en"):
             details = (details + " Write to the user in Hindi.").strip()
         send({"type": "step", "agent": "manager", "key": "start"})
-        case = start(message, tab, details, papers, log=log)
+        case = start(message, tab, details, papers, log=log, more=True)
     return last_event(case, lang, None, log)
 
 

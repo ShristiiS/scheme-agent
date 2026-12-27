@@ -37,6 +37,8 @@ def explain(message, details, rows, write_in, log=print):
                 "rules": [{"rule": (x["words"] or "")[:300], "from_the_user": (x["said"] or "")[:200]} for x in rules]}
         if r["result"] == "not_confirmed" and r["warnings"]:
             item["why_not_sure"] = [w.get("reason") or w.get("words") or "" for w in r["warnings"]]
+        elif not r["rules"]:
+            item["why_not_sure"] = ["We could not finish checking the rules of this scheme"]
         shown.append(item)
     slugs = {r["slug"] for r in rows}
     fits = {r["slug"] for r in rows if r["result"] in FITS}

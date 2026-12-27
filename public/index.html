@@ -72,6 +72,10 @@ textarea::placeholder{color:#6C7871}
 .ag.done::after{background:var(--go)!important}
 .ag.now .c{background:var(--sun);color:#3D2A00;animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{transform:scale(1.1)}}
+.clock{display:flex;align-items:center;gap:14px;font-weight:700;font-size:20px;margin-bottom:14px}
+.clock .bar{width:150px;height:8px;border-radius:9px;background:#E3EAE6;overflow:hidden}
+.clock .bar::after{content:"";display:block;width:45%;height:100%;border-radius:9px;background:var(--go);animation:run 1.3s ease-in-out infinite alternate}
+@keyframes run{to{transform:translateX(122%)}}
 .feed{list-style:none;margin:0;padding:0;max-width:860px}
 .feed li{display:grid;grid-template-columns:64px 1fr;gap:14px;padding:11px 0;border-top:1px solid var(--line)}
 .feed li:first-child{font-weight:650}
@@ -190,6 +194,7 @@ footer{background:var(--pale);padding:22px 0;font-size:16px;color:var(--mut)}
 <h1 id="wt" tabindex="-1"></h1>
 <p class="lead mut" data-t="wait"></p>
 <div class="team" id="team"></div>
+<div class="clock"><span class="bar" aria-hidden="true"></span><span id="clock"></span></div>
 <ul class="feed" id="feed"></ul>
 </section>
 
@@ -223,6 +228,7 @@ const T={en:{
  ph_find:"Who needs help? What work do you do? What do you need?",ph_other:"Write here",
  eg:"Show an example",ask_find:"Find my schemes",ask_other:"Get my answer",speak:"Speak",stop:"Stop",never:"Never type your Aadhaar, PAN, bank or phone number.",
  who:"Help is for",state:"State",age:"Age",gender:"Gender",income:"Family income in a year",caste:"Caste category",work:"Your work",pick:"Choose",tick:"Tick the papers they have",
+ clock:(s,q)=>"Working: "+Math.floor(s/60)+" min "+s%60+" s"+(q?". This step needs a little longer":""),s_more:"Still working. Nothing is lost",
  wt:"Our agents are checking schemes for you",wt2:"Our agents are checking your answers",wait:"This takes 3 to 5 minutes. Please keep this page open.",
  qt:n=>n==1?"1 question to be sure":n+" questions to be sure",qsub:"Your answers decide which schemes fit.",see:"See my answer",yes:"Yes",no:"No",dont:"Don't know",
  done:(a,b)=>a+" of "+b+" answered",left:n=>"Please answer "+n+" more",for:"For: ",num:"Type a number",
@@ -252,6 +258,7 @@ const T={en:{
  ph_find:"मदद किसे चाहिए? आप क्या काम करते हैं? क्या चाहिए?",ph_other:"यहां लिखें",
  eg:"उदाहरण दिखाएं",ask_find:"मेरी योजनाएं खोजें",ask_other:"मेरा जवाब दें",speak:"बोलें",stop:"रोकें",never:"अपना आधार, पैन, बैंक या फोन नंबर कभी न लिखें।",
  who:"मदद किसके लिए",state:"राज्य",age:"उम्र",gender:"लिंग",income:"परिवार की सालाना आय",caste:"जाति वर्ग",work:"आपका काम",pick:"चुनें",tick:"उनके पास जो कागज़ हैं, टिक करें",
+ clock:(s,q)=>"काम चल रहा है: "+Math.floor(s/60)+" मिनट "+s%60+" सेकंड"+(q?"। इस काम में थोड़ा और समय लगेगा":""),s_more:"काम जारी है। कुछ भी खोया नहीं है",
  wt:"हमारे एजेंट आपके लिए योजनाएं जांच रहे हैं",wt2:"हमारे एजेंट आपके जवाब जांच रहे हैं",wait:"इसमें 3 से 5 मिनट लगते हैं। यह पेज खुला रखें।",
  qt:n=>"पक्का करने के लिए "+n+" सवाल",qsub:"आपके जवाब से तय होगा कि कौन सी योजना आपके लिए है।",see:"मेरा जवाब देखें",yes:"हां",no:"नहीं",dont:"पता नहीं",
  done:(a,b)=>b+" में से "+a+" जवाब दिए",left:n=>n+" सवाल और बाकी हैं",for:"योजना: ",num:"संख्या लिखें",
@@ -280,7 +287,7 @@ const EXAMPLE={find:{en:"I'm a sanitation worker in Raipur, Chhattisgarh. My dau
  about:{en:"What is PM Kisan, and who can get it?",hi:"पीएम किसान योजना क्या है और किसे मिलती है?"},stuck:{en:"My PM Kisan form was rejected because the land is in my father's name. What can I do?",hi:"मेरा पीएम किसान का फॉर्म रद्द हो गया क्योंकि ज़मीन मेरे पिता के नाम पर है। मैं क्या करूं?"},
  choose:{en:"Can my son take both the Post Matric Scholarship for SC students and a state scholarship in Bihar?",hi:"क्या मेरा बेटा एससी पोस्ट मैट्रिक छात्रवृत्ति और बिहार की राज्य छात्रवृत्ति दोनों ले सकता है?"},date:{en:"What is the last date for the Post Matric Scholarship for SC students this year?",hi:"इस साल एससी पोस्ट मैट्रिक छात्रवृत्ति की आखिरी तारीख क्या है?"}};
 const TEAM=[["manager","user-star"],["finder","search"],["rule","list-check"],["web","world-search"],["skeptic","eye"],["planner","map-2"]];
-let lang="en",mode="find",type="General",view="home",last=null,answers=[],missed=false,shown=0,busy=0,steps=[],now="",seen=new Set(),again=false,hearing=null;
+let lang="en",mode="find",type="General",view="home",last=null,answers=[],missed=false,shown=0,busy=0,steps=[],now="",t0=0,moved=0,seen=new Set(),again=false,hearing=null;
 try{lang=localStorage.getItem("lang")==="hi"?"hi":"en"}catch(e){}
 const t=(k,...a)=>{const v=T[lang][k];return typeof v==="function"?v(...a):v},L=x=>x[lang==="hi"?x.length-1:x.length-2];
 function el(tag,o={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(o)){if(k==="on")e.addEventListener("click",v);else if(k==="cls")e.className=v;else if(v!=null)e.setAttribute(k,v)}e.append(...kids.filter(k=>k!=null&&k!==""));return e}
@@ -303,7 +310,10 @@ function draw(){
 }
 function show(v){view=v;for(const s of["home","working","questions","answer"])$(s).hidden=s!==v;draw();scrollTo(0,0);const h={working:"wt",questions:"qt",answer:"at"}[v];if(h)$(h).focus({preventScroll:true})}
 
+function tick(){if(view==="working"&&t0)$("clock").textContent=t("clock",Math.round((Date.now()-t0)/1000),Date.now()-moved>25000)}
+setInterval(tick,1000);
 function drawWork(){
+ tick();
  $("wt").textContent=t(again?"wt2":"wt");
  $("team").replaceChildren(...TEAM.map(([a,i])=>el("div",{cls:"ag"+(a===now?" now":seen.has(a)?" done":"")},el("div",{cls:"c"},icon(i)),el("b",{},t("a_"+a)),el("span",{},t("d_"+a)))));
  $("feed").replaceChildren(...steps.slice(-9).reverse().map(s=>el("li",{},el("span",{cls:"mut"},s.at+" s"),el("span",{},t("s_"+s.key,s.text||s.n)))));
@@ -359,15 +369,17 @@ function drawAnswer(){
 
 function fail(key,back){$("err").textContent=t("e_"+key)||t("e_broken");show(back);if(back==="questions"){$("qc").textContent=t("e_"+key);$("qc").style.color="#B3261E"}else $("msg").focus()}
 async function send(body,back){
- if(busy)return;busy=1;steps=[];seen=new Set();now="";again=back==="questions";show("working");
- const t0=Date.now();let end=null;
- const take=e=>{if(e.type==="step"){if(e.agent&&e.agent!==now){if(now)seen.add(now);now=e.agent}steps.push({...e,at:Math.round((Date.now()-t0)/1000)});drawWork()}else if(e.type!=="wait")end=e};
- try{
+ if(busy)return;busy=1;steps=[];seen=new Set();now="";again=back==="questions";t0=moved=Date.now();show("working");
+ let end=null;
+ const take=e=>{if(e.type==="step"){moved=Date.now();if(e.agent&&e.agent!==now){if(now)seen.add(now);now=e.agent}steps.push({...e,at:Math.round((Date.now()-t0)/1000)});drawWork()}else if(e.type!=="wait")end=e};
+ for(let round=0;round<8;round++){end=null;try{
   const r=await fetch("/api/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,lang})});
   const rd=r.body.getReader(),dec=new TextDecoder();let buf="";
   for(;;){const{done,value}=await rd.read();buf+=dec.decode(value||new Uint8Array(),{stream:!done});const parts=buf.split("\n");buf=parts.pop();for(const p of parts)if(p.trim())take(JSON.parse(p));if(done)break}
   if(buf.trim())take(JSON.parse(buf));
  }catch(e){if(!end)end={type:"error",key:"net"}}
+ if(!end||end.type!=="continue")break;
+ body={state:end.state};take({type:"step",agent:"manager",key:"more"})}
  busy=0;
  if(!end)end={type:"error",key:"broken"};
  if(end.type==="error")return fail(end.key,back);

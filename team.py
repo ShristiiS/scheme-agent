@@ -18,6 +18,7 @@ ORDER = ["eligible", "fits_rules", "can_be_eligible", "not_confirmed", "not_elig
 GOOD = ("eligible", "fits_rules", "can_be_eligible")  # fits_rules: every rule is met, and only papers are left to tick
 DOUBT = ("name_and_rules", "two_rules", "not_checked")  # the scheme's own text does not fit together
 SHORT = 150  # letters. Rules this short may not be the whole story
+ROUNDS = 3  # how many times the website may go on after the time is over
 WEB_CHECKS = 2  # clues that are searched for one question, 1 search each
 _print = threading.Lock()
 
@@ -47,6 +48,7 @@ class Case:
         self.warnings = {}
         self.plans = {}
         self.answer = None
+        self.rounds = 0  # how many times the work went on after the time was over
         self.web = {}  # the clues: {slug: {"clue", "words", "status", "lines"}}
         self.held = [{"name": p, "answer": "yes", "ticked": True} for p in papers]  # papers the user told us about
 
@@ -86,7 +88,7 @@ class Case:
         return result
 
     def to_json(self):
-        keep = ("message", "tab", "details", "part", "profile", "shortlist", "first", "reports", "questions",
+        keep = ("rounds", "message", "tab", "details", "part", "profile", "shortlist", "first", "reports", "questions",
                 "answered", "asked", "unasked", "finder_calls", "status", "to_user", "other_tab", "phase",
                 "new_facts_done", "rejected", "warnings", "plans", "answer", "held", "web")
         return json.dumps({k: getattr(self, k) for k in keep}, ensure_ascii=False)
@@ -274,6 +276,9 @@ def finder(case, reason, log=print):
     return {"found": [{"slug": slug, "name": SCHEMES[slug]["name"]} for slug in report["slugs"][:room] if slug in SCHEMES]}
 
 
+NOT_READ = "not read"  # the time was over before the agent could start
+
+
 def _run_many(slugs, one, log):
     with ThreadPoolExecutor(min(TOP, len(slugs) or 1)) as pool:
         return list(pool.map(one, slugs))
@@ -339,8 +344,9 @@ def call_rule(case, slugs, log=print):
 
     def one(slug):
         lines = []
-        report = None
+        report = NOT_READ
         if not _late(case):
+            report = None
             try:
                 report = rule_agent(slug, case.task(), log=lines.append)
             except Exception as e:
@@ -352,7 +358,8 @@ def call_rule(case, slugs, log=print):
         return slug, report
 
     for slug, report in _run_many(slugs, one, log):
-        case.first[slug] = report
+        if report != NOT_READ:
+            case.first[slug] = report
     _follow_clues(case, slugs, log)
     return {"checked": slugs, "still_waiting": case.waiting()}
 
@@ -366,8 +373,9 @@ def call_skeptic(case, slugs, log=print):
         if case.first[slug] is None:
             return slug, None
         lines = []
-        report = None
+        report = NOT_READ
         if not _late(case):
+            report = None
             try:
                 report = double_check(slug, case.task(), case.first[slug], log=lines.append,
                                       stop=lambda look: _late(case) if look == 0 else _half(case))
@@ -380,7 +388,8 @@ def call_skeptic(case, slugs, log=print):
         return slug, report
 
     for slug, report in _run_many(slugs, one, log):
-        case.reports[slug] = report
+        if report != NOT_READ:
+            case.reports[slug] = report
     done = {"double_checked": [{"slug": s, "result": case.result(s)} for s in slugs]}
     if case.phase == "finish" and not not_finished(case):
         done["next"] = "nothing is left to do. Call report"
@@ -631,7 +640,24 @@ def _fill_unchecked(case):
             case.reports[slug] = None
 
 
-def start(message, tab="General", details="", papers=(), log=print):
+def _left(case):
+    """Is there still work for the agents, whatever the clock says?"""
+    clock, case.deadline = case.deadline, 0
+    left = not_finished(case)
+    case.deadline = clock
+    return left
+
+
+def _go_on(case, more):
+    """The website can continue in a new request. Then a slow reply never ends the work early."""
+    if not more or not _late(case) or case.rounds >= ROUNDS:
+        return False
+    case.rounds += 1
+    case.status = "continue"
+    return True
+
+
+def start(message, tab="General", details="", papers=(), log=print, more=False):
     case = Case(message, tab, details, papers)
     case.deadline = time.time() + LIMIT
     first = _try(lambda: front_desk(case, log), log) or {"action": "pass", "part": "", "other_tab": "", "to_user": ""}
@@ -652,12 +678,16 @@ def start(message, tab="General", details="", papers=(), log=print):
         if case.answer:
             case.status = "answer"
             return case
+    return _start_rest(case, log, more)
+
+
+def _start_rest(case, log, more):
     try:
         done = manager(case, log)
     except Exception as e:
         log(f"  [code] the Manager stopped: {e}")
         done = None
-    if case.status == "questions":
+    if case.status == "questions" or _go_on(case, more):
         return case
     if done is None or not_finished(case):
         _safety_start(case, log)
@@ -719,7 +749,7 @@ def _copy_papers(case, paper_map):
             case.reports[slug] = apply_answers(report, {}, papers)
 
 
-def finish(case, detail_answers_in, paper_answers, log=print):
+def finish(case, detail_answers_in, paper_answers, log=print, more=False):
     case.deadline = time.time() + LIMIT
     case.phase = "finish"
     rule_map = {}
@@ -737,20 +767,35 @@ def finish(case, detail_answers_in, paper_answers, log=print):
     for detail, item in zip(case.questions.get("details") or [], case.answered):
         _show_question(case, detail, item["answer"])
     case.rejected = sum(1 for s in case.shortlist if case.result(s) == "not_eligible")
-    try:
-        done = manager(case, log, reason="new answers came")
-    except Exception as e:
-        log(f"  [code] the Manager stopped: {e}")
-        done = None
+    return _finish_rest(case, log, more, paper_map)
+
+
+def _finish_rest(case, log, more, paper_map=None):
+    done = True
+    if _left(case):
+        try:
+            done = manager(case, log, reason="new answers came")
+        except Exception as e:
+            log(f"  [code] the Manager stopped: {e}")
+            done = None
+    if _go_on(case, more):
+        return case
     if done is None or not_finished(case):
         _safety_finish(case, log)
-    _copy_papers(case, paper_map)
+    _copy_papers(case, paper_map or {})
     _fill_unchecked(case)
     _use_held(case, log)
     check_warnings(case, log)
     make_plans(case, log)
     case.status = "results"
     return case
+
+
+def go_on(case, log=print, more=True):
+    """The next round, with a new clock. Everything that was already checked is kept."""
+    case.deadline = time.time() + LIMIT
+    case.status = ""
+    return _finish_rest(case, log, more) if case.phase == "finish" else _start_rest(case, log, more)
 
 
 def tick(case, slug, papers):
