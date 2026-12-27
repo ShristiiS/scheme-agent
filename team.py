@@ -355,6 +355,8 @@ def _use_held(case, log):
     """Papers the user already told us about are not asked again."""
     if not case.held:
         return
+    if all(r.get("mark") != "needed" or case.result(s) not in GOOD for s, x in case.reports.items() for r in (x or {}).get("papers") or []):
+        return
     papers = [p for p in _collect(case)[1] if case.result(p["id"].split(":", 1)[0]) in GOOD]
     found = _try(lambda: match_papers(papers, case.held, case.facts(), log), log) or {}
     for slug in {i.split(":", 1)[0] for i in found}:
@@ -416,6 +418,8 @@ def ask_user(case, log=print):
     blocked = {s for s, report in case.reports.items() for r in (report or {}).get("rules") or []
                if r.get("mark") == "unknown" and not r.get("group") and f"{s}:{r['id']}" not in asked}
     details, case.unasked = pick_questions(details, list(case.shortlist), blocked)
+    for item in details:  # the user sees which schemes a question is for
+        item["for"] = [SCHEMES.get(s, {}).get("name") or s for s in item["slugs"]]
     case.questions = {"details": details, "papers": []}
     case.asked = True
     case.status = "questions"
@@ -717,7 +721,7 @@ def results(case):
             "result": case.result(slug),
             "steps": (case.plans.get(slug) or {}).get("steps") or [],
             "gives": (case.plans.get(slug) or {}).get("gives") or "", "asked_for": (case.plans.get(slug) or {}).get("asked_for") is not False,
-            "benefits": scheme.get("benefits") or "", "how_to_apply": scheme.get("how_to_apply") or "",
+            "benefits": re.sub(r"(?m)^[ \t]*>[ \t]*", "", scheme.get("benefits") or ""), "how_to_apply": scheme.get("how_to_apply") or "",
             "apply_link": scheme.get("apply_link") or "", "myscheme_link": scheme.get("myscheme_link") or "",
             "information_from": scheme.get("information_from") or "",
             "rules": [{"words": r.get("words"), "mark": r.get("mark"), "facts": r.get("facts") or [], "why": r.get("why") or "",

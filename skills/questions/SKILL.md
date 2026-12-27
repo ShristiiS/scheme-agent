@@ -15,3 +15,6 @@ description: Checks that each question asks exactly what the scheme's rules say.
 11. A question is hard when it asks two things at once, or about something nobody can know yet. Then ask only the one thing the line needs from this user now.
 12. When one answer settles two or more questions, put them in same, and write the one question that is right for all their lines.
 13. A line is unclear only if you can write two different meanings that would allow different people. Then write a safe question: its good answer must meet the line in both meanings. The other answer will not reject anyone.
+14. When a line has a limit or a number, test the old question and your question with a person exactly at the limit, and with one just past it. Ask about the first number that is not allowed, or the last one that is.
+15. Never write "this scheme" or "this benefit" alone. The user sees questions from many schemes. Say what help it is, or name the scheme.
+16. For every question, write its topic: the one thing its answer tells us, in two to five words. Two questions that tell us the same thing get the same topic, and go together in same.

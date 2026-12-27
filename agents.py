@@ -783,8 +783,10 @@ def double_check(slug, people, report, log=print, stop=lambda look: False):
             x["unsure"] = False
         else:
             paper_disputes += 1
-            log(f"  [code] dispute: {x['words'][:80]} | Rule: {x.get('mark')} | Skeptic: {other.get('mark') or '(none)'} | final: needed")
-            x["mark"] = "needed"
+            # Rule says it is no paper to bring: it is shown as a note, and never listed as a paper to tick
+            final = "note" if x.get("mark") == "not_needed" else "needed"
+            log(f"  [code] dispute: {x['words'][:80]} | Rule: {x.get('mark')} | Skeptic: {other.get('mark') or '(none)'} | final: {final}")
+            x["mark"] = final
             x["unsure"] = True
     missed_papers = [m for m in skeptic.get("missed") or [] if m.get("kind") == "paper"]
     for n, m in enumerate(missed_papers, 1):

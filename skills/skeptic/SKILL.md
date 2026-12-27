@@ -18,3 +18,8 @@ description: Checks every rule and paper again, without seeing the first agent's
 13. A rule that is only for other people is not missed. If it is in your list, real_rule is false.
 14. "Any one of these": give the choices the same group name. When one choice passes, the others are not missed.
 15. For every unknown rule, say which answer meets it, yes or no.
+
+# Separate lists
+- When a scheme has separate lists for different kinds of people, use only the list that fits this person. Rules in the other lists are not rules for them: never ask about them, and never fail them on those.
+- If you cannot tell which list fits, ask that first. If they fail the list that fits, look at the other lists before you mark fail. If no list fits, it is fail.
+- Lists for different steps, such as registration and then application, are not separate kinds of people. All of them count.

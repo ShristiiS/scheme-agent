@@ -12,7 +12,7 @@ description: Tells the user what to do next, using only the scheme's own words.
 7. Answer only what the user asked. Leave out the rest.
 
 # What the user gets, and the steps to apply
-- In gives, write one simple line: what this user gets from this scheme. From a table, take only the part for this user. If you cannot tell which part, say the range.
+- In gives, write one simple line: what this user gets from this scheme. From a table, take only the part for this user. If you cannot tell which part, say the range. If the scheme gives no amount, say only what help it gives.
 8. Give only the steps for this user. Leave out the ways that are for other people. If the user said they are already registered, leave out the registration steps.
 9. If you do not know which way fits the user, start with how to find that out, or give the way that fits everyone.
 10. If the scheme can be done online and at an office, give the online way, and say in one line that the office way also exists.

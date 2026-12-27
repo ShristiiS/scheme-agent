@@ -367,8 +367,11 @@ QUESTION_REPORT = {"name": "report", "description": "Say which questions you rea
             "question_ids": {"type": "array", "items": {"type": "string"}},
             "question": {"type": "string", "description": "the one Yes/No question that is right for all their lines"},
             "good_answer": {"type": "string", "enum": ["yes", "no"], "description": "the answer that meets all their lines"}},
-            "required": ["question_ids", "question", "good_answer"]}}},
-    "required": ["read", "problems", "same"]}}
+            "required": ["question_ids", "question", "good_answer"]}},
+        "topics": {"type": "array", "description": "one for every question", "items": {"type": "object", "properties": {
+            "question_id": {"type": "string"}, "topic": {"type": "string", "description": "what its answer tells us, in two to five words"}},
+            "required": ["question_id", "topic"]}}},
+    "required": ["read", "topics", "problems", "same"]}}
 
 
 def _meets(detail, rule):
@@ -462,6 +465,14 @@ def check_questions(details, lines, log=print, facts=""):
             if len(set(qs)) < 2 or any(q not in by_q or q in joined for q in qs) or not _one_question(group.get("question")) or group.get("good_answer") not in ("yes", "no"):
                 other.append("In same, use two or more real question ids, each one once, with one question and its good_answer")
             joined.update(qs)
+        by_topic = {}
+        for x in r.get("topics") or []:
+            by_topic.setdefault(_plain(x.get("topic") or ""), set()).add(x.get("question_id"))
+        together = [set(g.get("question_ids") or []) for g in r.get("same") or []]
+        for qs in by_topic.values():
+            qs = qs & set(by_q)
+            if len(qs) > 1 and not any(qs <= g for g in together):
+                other.append(f"{', '.join(sorted(qs))} have the same topic. Put them together in same, or give them different topics")
         last.update(report=r, same=[] if other else r.get("same") or [], bad={q for q, why in bad.items() if why})
         return other + [f"{q}: {why}" for q, all_ in bad.items() for why in all_]
 

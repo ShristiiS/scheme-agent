@@ -33,13 +33,20 @@ def _text(slug):
     return "\n".join(str(s.get(k) or "") for k in ("name", "state", "about", "eligibility", "benefits", "papers", "how_to_apply"))
 
 
+def _in(words, source):
+    """Are these words in the scheme? Words from two places may be joined with "..."."""
+    parts = [_plain(p) for p in re.split(r"\.{3,}|…", words or "")]
+    parts = [p for p in parts if p]
+    return sum(map(len, parts)) >= 8 and all(p in _plain(source) for p in parts)
+
+
 def _faults(line, source):
     """Why this line cannot be shown. The scheme's own text must prove it."""
-    text, words = (line.get("text") or "").strip(), _plain(line.get("words") or "")
+    text = (line.get("text") or "").strip()
     if not text:
         return ["a line is empty"]
     bad = []
-    if len(words) < 8 or words not in _plain(source):
+    if not _in(line.get("words"), source):
         bad.append(f"These words are not in the scheme, copy them exactly: {(line.get('words') or '')[:120]}")
     if re.search(r"https?://|www\.", text, re.I):
         bad.append(f"Do not write a link. The page shows the official one: {text[:80]}")
@@ -100,12 +107,17 @@ def plan(slug, facts, log=print):
                        tools=[STEPS_REPORT], do={}, check=check, max_turns=PLAN_TURNS, log=log)
     found = report or last
     gives, steps = found.get("gives") or {}, (found.get("steps") or []) if len(how) >= 30 else []
-    wrong = _wrong(([gives] if gives else []) + steps, [slug], log)
+    if not gives:
+        log("  [code] what you get: no line could be proven")
+    first = [{**gives, "text": "(what the user gets. The rules are shown elsewhere) " + gives["text"]}] if gives else []
+    wrong = _wrong(first + steps, [slug], log)
     if gives:
+        if 1 in wrong:
+            log(f"  [code] what you get, left out: {gives['text']}")
         gives = {} if 1 in wrong else gives  # then the page shows the scheme's own text
         wrong = {n - 1 for n in wrong}
     # a wrong step is shown in the scheme's own words, or left out when it is not about how to apply
-    steps = [_own_words(s, log) if n in wrong else s for n, s in enumerate(steps, 1) if n not in wrong or _plain(s["words"]) in _plain(how)]
+    steps = [_own_words(s, log) if n in wrong else s for n, s in enumerate(steps, 1) if n not in wrong or _in(s["words"], how)]
     return {"gives": gives.get("text") or "", "asked_for": found.get("asked_for") is not False, "steps": steps}
 
 

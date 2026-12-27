@@ -8,3 +8,4 @@ description: Matches the papers a scheme asks for with the papers the user alrea
 4. A general name can cover the same paper with more details, such as a photocopy or a scanned copy.
 5. When the scheme's paper needs something more that the H paper does not show, such as another office, year or class, it is not the same.
 6. If you are not sure, leave it empty. Do not guess.
+7. When two schemes ask for the same paper, both get the same H number.
