@@ -207,7 +207,7 @@ JOIN_REPORT = {"name": "report", "description": "Join the questions that one ans
                 "required": ["id", "test", "limit"]}}},
             "required": ["ask", "type", "good_answer", "rules"]}},
         "papers": {"type": "array", "items": {"type": "object", "properties": {
-            "label": {"type": "string"},
+            "label": {"type": "string", "description": "only the paper's name, and whose it is. Nothing else"},
             "prefill": {"type": "string", "enum": ["yes", "no", ""]},
             "prefill_words": {"type": "string"},
             "ids": {"type": "array", "items": {"type": "string"}}},
@@ -389,14 +389,18 @@ def _merge_same(details):
     return out
 
 
+def _one_question(text):
+    """Only the question itself: everything after the first question mark is dropped, such as "Yes or No?" or a note."""
+    text = re.sub(r"\s*[(\[]\s*$", "", (text or "").split("?")[0]).strip()
+    return text + "?" if text else ""
+
+
 def _faults(p, detail):
     """Why this correction cannot be used. A question is changed only with a proof that code can check."""
-    text, old, bad = (p.get("question") or "").strip(), detail["ask"], []
+    text, old, bad = _one_question(p.get("question")), detail["ask"], []
     good = p.get("good_answer")
     if not text or good not in ("yes", "no"):
         return ["write a better question and its good_answer"]
-    if "?" in text[:-1]:
-        bad.append("write only one question, with no notes")
     if p.get("kind") == "unclear":
         one, two = _plain(p.get("meaning_1") or ""), _plain(p.get("meaning_2") or "")
         if not one or not two or one == two:
@@ -415,7 +419,7 @@ def _faults(p, detail):
 def check_questions(details, lines, log=print, facts=""):
     """The Skeptic reads each question once, with every line it belongs to. When it proves a question wrong, its question is asked.
     No question is ever dropped. lines: {id: {"scheme", "line"}}. Returns the details, and the ids nobody checked."""
-    details = _merge_same(details)
+    details = _merge_same([{**d, "ask": _one_question(d.get("ask"))} for d in details])
     if not details:
         return details, set()
     by_q = {f"Q{n}": d for n, d in enumerate(details, 1)}
@@ -462,7 +466,7 @@ def check_questions(details, lines, log=print, facts=""):
     # out of turns: the corrections that were in order still count, and for the others the old question stays
     skip = set() if found else last["bad"]
     unchecked = {x["id"] for q in skip for x in by_q[q]["rules"]}
-    problems = [p for p in (found or last["report"]).get("problems") or [] if p.get("question_id") in by_q and p["question_id"] not in skip]
+    problems = [{**p, "question": _one_question(p.get("question"))} for p in (found or last["report"]).get("problems") or [] if p.get("question_id") in by_q and p["question_id"] not in skip]
     gone = {i for p in problems for i in p["ids"]}
     kept = []
     for d in details:

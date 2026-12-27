@@ -1,10 +1,11 @@
 """The team: Front Desk, Manager, Profile, Finder, Rule and Skeptic, working on one case."""
 import json, re, threading, time
 from concurrent.futures import ThreadPoolExecutor
-from agents import apply_answers, double_check, number_scheme, result_of, rule_agent, run_agent
+from agents import apply_answers, double_check, number_facts, number_scheme, result_of, rule_agent, run_agent
 from cards import find_warnings
+from planner import answer_question, plan
 from profile import check_questions, detail_answers, join_questions, match_papers, pick_questions, read_profile
-from schemes import SCHEMES, STATES, TABS, find_scheme, search_schemes
+from schemes import SCHEMES, STATES, TABS, find_scheme, read_scheme, search_schemes
 
 TOP = 10
 MANAGER_TURNS = 15
@@ -40,6 +41,8 @@ class Case:
         self.deadline = 0
         self.rejected = 0
         self.warnings = {}
+        self.plans = {}
+        self.answer = None
         self.held = [{"name": p, "answer": "yes", "ticked": True} for p in papers]  # papers the user told us about
 
     def facts(self):
@@ -76,7 +79,7 @@ class Case:
     def to_json(self):
         keep = ("message", "tab", "details", "part", "profile", "shortlist", "first", "reports", "questions",
                 "answered", "asked", "unasked", "finder_calls", "status", "to_user", "other_tab", "phase",
-                "new_facts_done", "rejected", "warnings", "held")
+                "new_facts_done", "rejected", "warnings", "plans", "answer", "held")
         return json.dumps({k: getattr(self, k) for k in keep}, ensure_ascii=False)
 
     @classmethod
@@ -146,10 +149,11 @@ def _profile_text(case):
 FRONT_REPORT = {"name": "report", "description": "Say what should happen with this question.", "input_schema": {
     "type": "object", "properties": {
         "action": {"type": "string", "enum": ["pass", "wrong_tab", "unclear", "reply"]},
+        "kind": {"type": "string", "enum": ["find", "about", "stuck", "choose"], "description": "for pass: what the user wants. find when you are not sure"},
         "part": {"type": "string", "description": "the user's exact words for the part to do, empty when everything should be done"},
         "other_tab": {"type": "string", "enum": [""] + ALL_TABS, "description": "the right tab, or the tab for the part we leave out. Otherwise empty"},
         "to_user": {"type": "string", "description": "what to tell the user. Empty when nothing needs saying"}},
-    "required": ["action", "part", "other_tab", "to_user"]}}
+    "required": ["action", "kind", "part", "other_tab", "to_user"]}}
 
 
 def front_desk(case, log=print):
@@ -395,8 +399,6 @@ def ask_user(case, log=print):
     with ThreadPoolExecutor(2) as pool:  # both at the same time
         first, second = pool.submit(questions), pool.submit(paper_groups)
         (details, unchecked), groups = first.result(), second.result()
-    for item in details:
-        item["ask"] = re.sub(r"\s*\(yes\s*/\s*no\)\s*$", "", item.get("ask") or "", flags=re.I)
     changed = {i: item for item in details for i in item.get("new_ids") or []}
     careful = {i for item in details for i in item.get("careful_ids") or []}
     for item_id in set(changed) | unchecked:
@@ -510,6 +512,22 @@ def check_warnings(case, log=print):
         case.warnings[slug] = warnings
 
 
+def make_plans(case, log=print):
+    """The Planner writes the steps for the schemes that fit. Best three only."""
+    slugs = [s for s in sorted(case.shortlist, key=lambda s: ORDER.index(case.result(s))) if case.result(s) in GOOD and s not in case.plans][:3]
+
+    def one(slug):
+        lines = []
+        steps = _try(lambda: plan(slug, case.task(), lines.append), lines.append) or []
+        with _print:
+            for line in lines:
+                log("  " + line)
+        return slug, steps
+
+    for slug, steps in _run_many(slugs, one, log):
+        case.plans[slug] = steps
+
+
 def _safety_start(case, log):
     log("  [code] safety net: finishing the work in the normal order")
     if not case.profile:
@@ -555,6 +573,11 @@ def start(message, tab="General", details="", papers=(), log=print):
         case.status = first["action"]
         return case
     case.part = first.get("part") or ""
+    if first.get("kind") in ("about", "stuck", "choose"):
+        case.answer = _try(lambda: answer_question(first["kind"], case.task(), _state_in(case) or "", log), log)
+        if case.answer:
+            case.status = "answer"
+            return case
     try:
         done = manager(case, log)
     except Exception as e:
@@ -573,6 +596,7 @@ def start(message, tab="General", details="", papers=(), log=print):
         case.status = "results" if not (case.questions["details"] or case.questions["papers"]) else "questions"
         if case.status == "results":
             check_warnings(case, log)
+            make_plans(case, log)
     return case
 
 
@@ -649,23 +673,45 @@ def finish(case, detail_answers_in, paper_answers, log=print):
     _fill_unchecked(case)
     _use_held(case, log)
     check_warnings(case, log)
+    make_plans(case, log)
     case.status = "results"
     return case
 
 
+def _said(case, rule):
+    """The user's own words that decided this rule. Never the agent's own explanation."""
+    if (rule.get("why") or "").startswith("You answered"):
+        return rule["why"]
+    facts, out = number_facts(case.task()), []
+    for key in rule.get("facts") or []:
+        words = re.sub(r"^(The user wrote|Details from the form):\s*", "", facts.get(key) or "")
+        asked = re.match(r"Asked: (.*) - the user answered: (.*)$", words)
+        out.append(f"You answered {asked[2]}: {asked[1]}" if asked else words)
+    return " | ".join(w for w in out if w)
+
+
 def results(case):
+    """What the user sees for each scheme, best first."""
     rows = []
     for slug in case.shortlist:
         report = case.reports.get(slug) or {"rules": [], "papers": [], "result": "not_confirmed"}
-        scheme = SCHEMES.get(slug) or {}
+        scheme = read_scheme(slug) if slug in SCHEMES else {}
+        rules, papers = report.get("rules") or [], report.get("papers") or []
         rows.append({
-            "slug": slug, "name": scheme.get("name") or slug, "state": scheme.get("state") or "",
-            "result": case.result(slug),
-            "rules": [{"words": r.get("words"), "mark": r.get("mark"), "facts": r.get("facts") or [], "why": r.get("why") or ""}
-                      for r in report.get("rules") or []],
-            "papers": report.get("papers") or [],
+            "slug": slug, "name": scheme.get("name") or slug, "state": scheme.get("state") or "Central",
+            "result": case.result(slug), "steps": case.plans.get(slug) or [],
+            "benefits": scheme.get("benefits") or "", "how_to_apply": scheme.get("how_to_apply") or "",
+            "apply_link": scheme.get("apply_link") or "", "myscheme_link": scheme.get("myscheme_link") or "",
+            "information_from": scheme.get("information_from") or "",
+            "rules": [{"words": r.get("words"), "mark": r.get("mark"), "facts": r.get("facts") or [], "why": r.get("why") or "",
+                       "said": _said(case, r)} for r in rules],
+            "papers": papers,
+            "get_papers": [p.get("words") for p in papers if p.get("mark") == "missing"],
+            "still_needed": {"rules": [r.get("words") for r in rules if r.get("mark") == "unknown"],
+                             "papers": [p.get("words") for p in papers if p.get("mark") == "needed"]},
+            "reason": next((r.get("words") for r in rules if r.get("mark") == "fail"), ""),
             "warnings": case.warnings.get(slug) or [],
-            "check": [r.get("words") for r in report.get("rules") or [] if r.get("mark") == "unknown"],
+            "check": [r.get("words") for r in rules if r.get("mark") == "unknown"],
         })
     rows.sort(key=lambda r: ORDER.index(r["result"]) if r["result"] in ORDER else 9)
     return rows
