@@ -309,7 +309,7 @@ def join_questions(message, rules, papers, log=print):
                 bad = bad or len({x.get("test") in ("below", "at_most") for x in item.get("rules") or []}) > 1
             else:
                 bad = True
-            if bad:
+            if bad or _shows_code(item.get("ask"), by_rule):
                 log("  [code] this joined question is asked one by one")
                 for i in ids:
                     if i in by_rule and i not in used:
@@ -406,12 +406,19 @@ def _one_question(text):
     return text + "?" if text else ""
 
 
+def _shows_code(text, ids):
+    """An id such as "ptwadw:R4" is for the agents. The user must never see it."""
+    return any(re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text or "") for i in ids for name in (i, i.split(":")[-1]))
+
+
 def _faults(p, detail):
     """Why this correction cannot be used. A question is changed only with a proof that code can check."""
     text, old, bad = _one_question(p.get("question")), detail["ask"], []
     good = p.get("good_answer")
     if not text or good not in ("yes", "no"):
         return ["write a better question and its good_answer"]
+    if _shows_code(text, [x["id"] for x in detail.get("rules") or []]):
+        return ["write only the question. The user must not see an id"]
     if p.get("kind") == "unclear":
         one, two = _plain(p.get("meaning_1") or ""), _plain(p.get("meaning_2") or "")
         if not one or not two or one == two:
@@ -420,6 +427,8 @@ def _faults(p, detail):
     if _plain(text) == _plain(old):
         bad.append("this is the same question, so nothing is wrong with it")
     if p.get("kind") == "hard":
+        if detail.get("type") == "yes_no" and detail.get("good_answer") == "no" and len(detail.get("rules") or []) > 1:
+            bad.append("this question lists the people who are left out, and one Yes settles every line under it. It may ask about them together")
         return bad
     allowed, says = p.get("line_allows"), p.get("old_answer")
     if not (p.get("misjudged") or "").strip() or allowed not in ("yes", "no") or says not in ("yes", "no"):
@@ -490,6 +499,8 @@ def check_questions(details, lines, log=print, facts=""):
             qs = group.get("question_ids") or []
             if len(set(qs)) < 2 or any(q not in by_q or q in joined for q in qs) or not _one_question(group.get("question")) or group.get("good_answer") not in ("yes", "no"):
                 other.append("In same, use two or more real question ids, each one once, with one question and its good_answer")
+            elif _shows_code(group.get("question"), [x["id"] for q in qs for x in by_q[q]["rules"]]):
+                other.append("Write only the question. The user must not see an id")
             joined.update(qs)
         by_topic = {}
         for x in r.get("topics") or []:
