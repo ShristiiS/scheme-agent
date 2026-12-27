@@ -140,15 +140,17 @@ def _ask_ai(system, messages, tools):
     last = messages[-1]["content"]
     last = [{"type": "text", "text": last}] if isinstance(last, str) else last
     sent = messages[:-1] + [{"role": "user", "content": last[:-1] + [{**last[-1], **keep}]}]
+    # without this, a long report comes only when all of it is written, and good work looks like silence
+    tools = [{**x, "eager_input_streaming": True} if "input_schema" in x else x for x in tools]
     body = json.dumps({"model": MODEL, "max_tokens": 8000, "stream": True, "system": [{"type": "text", "text": system, **keep}],
                        "messages": sent, "tools": tools}).encode()
     headers = {"content-type": "application/json", "x-api-key": api_key(), "anthropic-version": "2023-06-01"}
     silent = SEARCHING if any(str(x.get("type") or "").startswith("web_search") for x in tools) else SILENT
     for attempt in range(1, TRIES + 1):
-        began, wait = time.time(), 1
+        began, wait, patient = time.time(), 1, silent * min(attempt, 3)  # each new try waits longer, so slow work is never cut again and again
         try:
-            with _open(urllib.request.Request(API, body, headers), timeout=silent) as answer:
-                return _read(answer, silent)
+            with _open(urllib.request.Request(API, body, headers), timeout=patient) as answer:
+                return _read(answer, patient)
         except urllib.error.HTTPError as e:
             problem = f"AI error {e.code}: {e.read().decode('utf-8', 'replace')[:300]}"
             if e.code not in (429, 500, 502, 503, 529) or attempt == TRIES:
