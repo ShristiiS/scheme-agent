@@ -715,6 +715,7 @@ def apply_answers(report, rules, papers):
             r["why"] = f"You answered {answer}: {r.get('question') or r.get('words')}"
             r["question"] = ""
         elif r.get("unsure"):
+            r["why"] = f"You answered {answer}: {r.get('question') or r.get('words')} We are not sure what this line means. Ask the office"
             continue
         else:
             r["mark"] = "fixable" if r.get("can_change") else "fail"
@@ -741,7 +742,7 @@ def apply_answers(report, rules, papers):
     return out
 
 
-def double_check(slug, people, report, log=print):
+def double_check(slug, people, report, log=print, stop=lambda look: False):
     report = {"rules": [dict(x) for x in report.get("rules") or []],
               "papers": [dict(x) for x in report.get("papers") or []],
               "clues": list(report.get("clues") or []),
@@ -790,8 +791,8 @@ def double_check(slug, people, report, log=print):
         paper_disputes += 1
         report["papers"].append({"id": f"MP{n}", "line": m.get("line") or "", "words": m.get("words") or "",
                                  "about": m.get("about") or "", "why": m.get("why") or "",
-                                 "mark": "needed", "unsure": True})
-        log(f"  [code] dispute: {(m.get('words') or '')[:80]} | Rule: (none) | Skeptic: {m.get('mark')} | final: needed")
+                                 "mark": "note", "unsure": True})
+        log(f"  [code] dispute: {(m.get('words') or '')[:80]} | Rule: (none) | Skeptic: {m.get('mark')} | final: note")
 
     for x in report["rules"]:
         other = sk.get(x["id"]) or {}
@@ -815,7 +816,7 @@ def double_check(slug, people, report, log=print):
                      "group": d["rule_group"], "can_change": d["rule_change"]} for d in disputes}
     look = 0
     if not agreed_fail:
-        while look < 2 and disputes:
+        while look < 2 and disputes and not stop(look):
             both = [r for r in report["rules"] if r.get("rule_mark") == "pass" and r.get("skeptic_mark") == "pass"]
             passed = {r.get(k) for r in both for k in ("rule_group", "skeptic_group") if r.get(k)}
             try:

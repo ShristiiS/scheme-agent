@@ -1,5 +1,7 @@
 """Turn the user's words into facts, then check them."""
 import json, re
+from concurrent.futures import ThreadPoolExecutor
+from itertools import combinations
 from agents import _plain, run_agent
 from cards import NUMBERS, WHO, _allowed, _fits, _fix_value
 from match import LABELS, PAPER_LABELS
@@ -292,8 +294,11 @@ def join_questions(message, rules, papers, log=print):
         for item in report.get("details") or []:
             ids = [x.get("id") for x in item.get("rules") or []]
             bad = (not ids or any(i not in by_rule or i in used for i in ids) or len(ids) != len(set(ids)))
-            if item.get("type") == "yes_no":
-                bad = bad or any((by_rule.get(i) or {}).get("good_answer") != item.get("good_answer") for i in ids)
+            if item.get("type") == "yes_no" and not bad:
+                # a rule that needs the other answer keeps its own question. The rest stay together
+                item = {**item, "rules": [x for x in item["rules"] if by_rule[x["id"]].get("good_answer") == item.get("good_answer")]}
+                ids = [x["id"] for x in item["rules"]]
+                bad = not ids
             elif item.get("type") == "number":
                 bad = bad or any(
                     (x.get("test") not in ("below", "at_most", "above", "at_least")
@@ -343,75 +348,153 @@ def join_questions(message, rules, papers, log=print):
     return {"details": details, "papers": paper_groups}
 
 
-QUESTION_REPORT = {"name": "report", "description": "Say for each id if the question asks exactly what the line says.", "input_schema": {
-    "type": "object", "properties": {"checks": {"type": "array", "items": {"type": "object", "properties": {
-        "id": {"type": "string"},
-        "clear": {"type": "boolean", "description": "false when you cannot tell what the line means"},
-        "right": {"type": "boolean", "description": "true when the question asks exactly what the line says"},
-        "question": {"type": "string", "description": "when right is false: a better Yes/No question. Otherwise empty"},
-        "good_answer": {"type": "string", "enum": ["yes", "no", ""], "description": "when right is false: the answer that meets the rule"}},
-        "required": ["id", "clear", "right", "question", "good_answer"]}}}, "required": ["checks"]}}
-AGREE_REPORT = {"name": "report", "description": "Say for each id if the new question is right.", "input_schema": {
-    "type": "object", "properties": {"answers": {"type": "array", "items": {"type": "object", "properties": {
-        "id": {"type": "string"}, "agree": {"type": "boolean"}}, "required": ["id", "agree"]}}}, "required": ["answers"]}}
-
-
+QUESTION_REPORT = {"name": "report", "description": "Say which questions you read, and what is wrong with them.", "input_schema": {
+    "type": "object", "properties": {
+        "read": {"type": "array", "items": {"type": "string"}, "description": "every question you read: Q1, Q2 and so on"},
+        "problems": {"type": "array", "description": "empty when every question is right", "items": {"type": "object", "properties": {
+            "question_id": {"type": "string"},
+            "ids": {"type": "array", "items": {"type": "string"}, "description": "the ids your question is for. Every id under this question must be used"},
+            "kind": {"type": "string", "enum": ["wrong", "unclear"], "description": "unclear when the line can mean more than one thing"},
+            "misjudged": {"type": "string", "description": "when wrong: the person this question would judge wrongly"},
+            "question": {"type": "string", "description": "one better Yes/No question for all these ids. When unclear: a safe one"},
+            "good_answer": {"type": "string", "enum": ["yes", "no", ""], "description": "the answer that meets the rule. When unclear: in every meaning"}},
+            "required": ["question_id", "ids", "kind", "misjudged", "question", "good_answer"]}}},
+    "required": ["read", "problems"]}}
 def _meets(detail, rule):
     if detail.get("type") == "number":
         return f"a number {rule.get('test')} {rule.get('limit')}"
     return rule.get("good_answer") or ""
 
 
-def check_questions(details, lines, log=print):
-    """The Skeptic reads every question before the user does. Rule must agree with each new one.
-    lines: {id: {"scheme", "line"}}. Returns the details, and the ids that cannot be asked or were not checked."""
-    rows = [{"id": x["id"], **(lines.get(x["id"]) or {}), "question": d["ask"], "answer_that_meets_the_rule": _meets(d, x)}
-            for d in details for x in d["rules"]]
-    if not rows:
-        return details, set(), set()
-    ids = {r["id"] for r in rows}
+def _merge_same(details):
+    """The same question with the same good answer is asked only once."""
+    out, seen = [], {}
+    for d in details:
+        key = (_plain(d.get("ask") or ""), d.get("good_answer") or "")
+        if d.get("type") == "yes_no" and key in seen:
+            old = seen[key]
+            old["rules"] = old["rules"] + d["rules"]
+            old["slugs"] = sorted(set(old["slugs"]) | set(d["slugs"]))
+            for k in ("new_ids", "careful_ids"):
+                old[k] = (old.get(k) or []) + (d.get(k) or [])
+            continue
+        d = dict(d)
+        out.append(d)
+        if d.get("type") == "yes_no":
+            seen[key] = d
+    return out
+
+
+def check_questions(details, lines, log=print, facts=""):
+    """The Skeptic reads each question once, with every line it belongs to. When it corrects a question, its question is asked.
+    No question is ever dropped. lines: {id: {"scheme", "line"}}. Returns the details, and the ids nobody checked."""
+    details = _merge_same(details)
+    if not details:
+        return details, set()
+    by_q = {f"Q{n}": d for n, d in enumerate(details, 1)}
+    rows = [{"question_id": q, "question": d["ask"], "belongs_to": [
+        {"id": x["id"], **(lines.get(x["id"]) or {}), "answer_that_meets_the_rule": _meets(d, x)} for x in d["rules"]]} for q, d in by_q.items()]
 
     def check(r):
-        problems = [f"This id is missing: {i}" for i in ids - {c.get("id") for c in r.get("checks") or []}]
-        return problems + [f"Write a better question and its good_answer: {c.get('id')}" for c in r.get("checks") or []
-                           if c.get("clear") and not c.get("right") and (not c.get("question") or c.get("good_answer") not in ("yes", "no"))]
+        bad = [f"You did not read this question: {q}" for q in by_q if q not in (r.get("read") or [])]
+        used = set()
+        for p in r.get("problems") or []:
+            q, ids = p.get("question_id"), p.get("ids") or []
+            own = {x["id"] for x in by_q[q]["rules"]} if q in by_q else set()
+            if not ids or any(i not in own or i in used for i in ids):
+                bad.append(f"Use only the ids under {q}, each one once")
+            used.update(ids)
+            if p.get("kind") == "wrong" and not (p.get("misjudged") or "").strip():
+                bad.append(f"Describe the person {q} would judge wrongly. If there is none, the question is right")
+            if (not (p.get("question") or "").strip() or p.get("good_answer") not in ("yes", "no")):
+                bad.append(f"Write a better question and its good_answer for {q}")
+        for q in {p.get("question_id") for p in r.get("problems") or []} & set(by_q):
+            rest = [x["id"] for x in by_q[q]["rules"] if x["id"] not in used]
+            if rest:
+                bad.append(f"Your question replaces {q} for every line under it. Add these ids too: {', '.join(rest)}")
+        return bad
 
-    def ask(role, goal, tool, report, task, check):
+    def ask(role, goal, tool, report, rows, check):
         try:
-            return run_agent(role=role, goal=goal, uses="nothing, only the list in the task", limits="3 turns", report=report,
-                             skill_name="questions", task=task, tools=[tool], do={}, check=check, max_turns=3, log=log)
+            return run_agent(role=role, goal=goal, uses="nothing, only the task", limits="3 turns", report=report,
+                             skill_name="questions", task=f"{facts}\n\nQuestions:\n{json.dumps(rows, ensure_ascii=False)}",
+                             tools=[tool], do={}, check=check, max_turns=3, log=log)
         except Exception as e:
             log(f"  [code] the questions could not be checked: {e}")
             return None
 
-    found = ask("Skeptic agent", "Check that each question asks exactly what the scheme's line says.", QUESTION_REPORT,
-                "a check for each id", json.dumps(rows, ensure_ascii=False), check)
+    found = ask("Skeptic agent", "Find the questions that would judge someone wrongly.", QUESTION_REPORT,
+                "every question you read, and the problems", rows, check)
     if not found:
-        return details, set(), ids
-    checks = {c["id"]: c for c in found["checks"] if c.get("id") in ids}
-    new = {i: c for i, c in checks.items() if c.get("clear") and not c.get("right")}
-    unclear = {i for i, c in checks.items() if not c.get("clear")}
-    if new:
-        shown = [{"id": i, **(lines.get(i) or {}), "question": c["question"], "answer_that_meets_the_rule": c["good_answer"]} for i, c in new.items()]
-        reply = ask("Rule agent", "Check each new question against the scheme's line. Do not simply agree.", AGREE_REPORT,
-                    "agree true or false for each id", json.dumps(shown, ensure_ascii=False),
-                    lambda r: [f"This id is missing: {i}" for i in set(new) - {a.get("id") for a in r.get("answers") or []}])
-        agreed = {a["id"] for a in (reply or {}).get("answers") or [] if a.get("agree")}
-        unclear |= set(new) - agreed
-        new = {i: c for i, c in new.items() if i in agreed}
+        return details, {x["id"] for d in details for x in d["rules"]}
+    problems = found.get("problems") or []
+    gone = {i for p in problems for i in p["ids"]}
     kept = []
     for d in details:
-        rules = [x for x in d["rules"] if x["id"] not in new and x["id"] not in unclear]
+        rules = [x for x in d["rules"] if x["id"] not in gone]
         if rules:
             kept.append({**d, "rules": rules, "slugs": sorted({_slug(x["id"]) for x in rules})})
-    for i, c in new.items():
-        old = next(r["question"] for r in rows if r["id"] == i)
-        log(f"  [code] question changed: {old} -> {c['question']} (met by {c['good_answer']})")
-        kept.append({"ask": c["question"], "type": "yes_no", "good_answer": c["good_answer"], "new": True,
-                     "rules": [{"id": i, "test": "", "limit": 0, "good_answer": c["good_answer"]}], "slugs": [_slug(i)]})
-    for i in unclear:
-        log(f"  [code] the agents do not agree what this rule means, so it is not asked: {i}")
-    return kept, unclear, set()
+    for p in problems:  # the Skeptic's question is the one we ask
+        log(f"  [code] {'safe question' if p['kind'] == 'unclear' else 'question changed'}: {by_q[p['question_id']]['ask']} -> {p['question']} (met by {p['good_answer']})")
+        kept.append({"ask": p["question"], "type": "yes_no", "good_answer": p["good_answer"], "new_ids": list(p["ids"]),
+                     "careful_ids": list(p["ids"]) if p["kind"] == "unclear" else [],
+                     "rules": [{"id": i, "test": "", "limit": 0, "good_answer": p["good_answer"]} for i in p["ids"]],
+                     "slugs": sorted({_slug(i) for i in p["ids"]})})
+    return _merge_same(kept), set()
+
+
+PAPER_MATCH = {"name": "report", "description": "Say for each paper which H paper is the same.", "input_schema": {
+    "type": "object", "properties": {"papers": {"type": "array", "items": {"type": "object", "properties": {
+        "id": {"type": "string"}, "same_as": {"type": "string", "description": "the H number, or empty when no H paper is the same"}},
+        "required": ["id", "same_as"]}}}, "required": ["papers"]}}
+
+
+def match_papers(papers, held, facts="", log=print):
+    """Which needed papers did the user already tell us about? Two agents answer alone, and only what both say counts.
+    held: [{"name", "answer": "yes" or "no"}]. Returns {id: held paper}."""
+    held = {f"H{n}": h for n, h in enumerate((h for h in held if h.get("answer") in ("yes", "no")), 1)}
+    if not papers or not held:
+        return {}
+    ids = {p["id"] for p in papers}
+    task = (f"{facts}\n\nH list, papers the user told us about:\n" + "\n".join(f"{k}: {h['name']}" for k, h in held.items())
+            + "\n\nPapers the schemes ask for:\n" + json.dumps([{k: p.get(k) for k in ("id", "about", "words")} for p in papers], ensure_ascii=False))
+
+    def check(r):
+        got = {x.get("id"): x.get("same_as") for x in r.get("papers") or []}
+        return [f"This id is missing: {i}" for i in ids if i not in got] + [
+            f"There is no {v}" for v in got.values() if v and v not in held]
+
+    def one(role):
+        try:
+            report = run_agent(role=role, goal="Find the papers the user already told us about.", uses="nothing, only the task",
+                               limits="3 turns", report="same_as for each id", skill_name="papers", task=task,
+                               tools=[PAPER_MATCH], do={}, check=check, max_turns=3, log=log)
+        except Exception as e:
+            log(f"  [code] the papers could not be matched: {e}")
+            report = None
+        return {x["id"]: x["same_as"] for x in (report or {}).get("papers") or []}
+
+    with ThreadPoolExecutor(2) as pool:
+        a, b = pool.map(one, ("Rule agent", "Skeptic agent"))
+    return {i: held[a[i]] for i in ids if a.get(i) and a[i] in held and a[i] == b.get(i)}
+
+
+def pick_questions(details, order, blocked=(), most=5):
+    """Choose the questions that fully settle the most schemes. order: the schemes, best first.
+    blocked: schemes that no answer can settle."""
+    needs = {s: {n for n, d in enumerate(details) if s in d["slugs"]} for s in order}
+    can = [s for s in order if needs[s] and s not in blocked and len(needs[s]) <= most]
+    best, best_score = set(), (0, 0, 0)
+    for size in range(1, len(can) + 1):
+        for group in combinations(can, size):
+            chosen = set().union(*(needs[s] for s in group))
+            score = (size, -sum(order.index(s) for s in group), -len(chosen))
+            if len(chosen) <= most and (not best or score > best_score):
+                best, best_score = chosen, score
+    shared = sorted(range(len(details)), key=lambda n: -len(details[n]["slugs"]))
+    picked = [n for n in shared if n in best]
+    picked += [n for n in shared if n not in best][:most - len(picked)]
+    return [details[n] for n in picked], [details[n] for n in shared if n not in picked]
 
 
 def detail_answers(detail, answer):

@@ -3,13 +3,13 @@ import json, re, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from agents import apply_answers, double_check, number_scheme, result_of, rule_agent, run_agent
 from cards import find_warnings
-from profile import check_questions, detail_answers, join_questions, read_profile
+from profile import check_questions, detail_answers, join_questions, match_papers, pick_questions, read_profile
 from schemes import SCHEMES, STATES, TABS, find_scheme, search_schemes
 
 TOP = 10
 MANAGER_TURNS = 15
 FINDER_TURNS = 7
-LIMIT = 200  # seconds. After this no new agent starts, and the ones already working may finish
+LIMIT = 150  # seconds for the reading. After this no new agent starts, and the ones already working may finish
 ALL_TABS = ["General"] + list(TABS)
 ORDER = ["eligible", "can_be_eligible", "not_confirmed", "not_eligible"]
 GOOD = ("eligible", "can_be_eligible")
@@ -20,7 +20,7 @@ _print = threading.Lock()
 class Case:
     """Working memory for one visit. to_json and from_json keep it for the next request."""
 
-    def __init__(self, message, tab="General", details=""):
+    def __init__(self, message, tab="General", details="", papers=()):
         self.message, self.tab, self.details = message, tab, details or ""
         self.part = ""
         self.profile = None
@@ -40,9 +40,13 @@ class Case:
         self.deadline = 0
         self.rejected = 0
         self.warnings = {}
+        self.held = [{"name": p, "answer": "yes", "ticked": True} for p in papers]  # papers the user told us about
 
     def facts(self):
         text = f"The user wrote: {self.message}" + (f"\nDetails from the form: {self.details}" if self.details else "")
+        ticked = [h["name"] for h in self.held if h.get("ticked")]
+        if ticked:
+            text += "\nPapers the user has: " + ", ".join(ticked)
         for item in self.answered:
             answer = {"": "", "not_known": "I don't know", "not_for_me": "this does not apply to me"}.get(str(item["answer"]), item["answer"])
             if answer != "":
@@ -72,7 +76,7 @@ class Case:
     def to_json(self):
         keep = ("message", "tab", "details", "part", "profile", "shortlist", "first", "reports", "questions",
                 "answered", "asked", "unasked", "finder_calls", "status", "to_user", "other_tab", "phase",
-                "new_facts_done", "rejected", "warnings")
+                "new_facts_done", "rejected", "warnings", "held")
         return json.dumps({k: getattr(self, k) for k in keep}, ensure_ascii=False)
 
     @classmethod
@@ -86,6 +90,10 @@ class Case:
 
 def _late(case):
     return bool(case.deadline) and time.time() >= case.deadline
+
+
+def _half(case):
+    return bool(case.deadline) and time.time() >= case.deadline - LIMIT / 2
 
 
 def _try(work, log):
@@ -203,6 +211,8 @@ def finder(case, reason, log=print):
         case.new_facts_done = True
     if _late(case):
         return {"error": "time is over"}
+    if case.phase == "start" and case.shortlist and _half(case):
+        return {"error": "Half of the time is used. Work with the schemes you have. There is another search after the answers"}
     seen = set()
     room = _room(case)
     if not room:
@@ -286,7 +296,8 @@ def call_skeptic(case, slugs, log=print):
         report = None
         if not _late(case):
             try:
-                report = double_check(slug, case.task(), case.first[slug], log=lines.append)
+                report = double_check(slug, case.task(), case.first[slug], log=lines.append,
+                                      stop=lambda look: _late(case) if look == 0 else _half(case))
             except Exception as e:
                 lines.append(f"  [code] could not double-check this scheme: {e}")
         with _print:
@@ -297,7 +308,10 @@ def call_skeptic(case, slugs, log=print):
 
     for slug, report in _run_many(slugs, one, log):
         case.reports[slug] = report
-    return {"double_checked": [{"slug": s, "result": case.result(s)} for s in slugs]}
+    done = {"double_checked": [{"slug": s, "result": case.result(s)} for s in slugs]}
+    if case.phase == "finish" and not not_finished(case):
+        done["next"] = "nothing is left to do. Call report"
+    return done
 
 
 def _line_text(slug, line):
@@ -328,6 +342,32 @@ def _collect(case):
     return rules, papers
 
 
+def _use_held(case, log):
+    """Papers the user already told us about are not asked again."""
+    if not case.held:
+        return
+    papers = _collect(case)[1]
+    found = _try(lambda: match_papers(papers, case.held, case.facts(), log), log) or {}
+    for slug in {i.split(":", 1)[0] for i in found}:
+        mine = {i.split(":", 1)[1]: h for i, h in found.items() if i.startswith(slug + ":")}
+        report = apply_answers(case.reports[slug], {}, {i: h["answer"] for i, h in mine.items()})
+        for paper in report["papers"]:
+            if paper["id"] in mine:
+                has = mine[paper["id"]]
+                paper["why"] = ("You said you have: " if has["answer"] == "yes" else "You said you do not have: ") + has["name"]
+        case.reports[slug] = report
+
+
+def _show_question(case, detail, answer):
+    """The reason shows the question the user really saw, and the real answer."""
+    for item in detail.get("rules") or []:
+        slug, rule_id = item["id"].split(":", 1)
+        for rule in (case.reports.get(slug) or {}).get("rules") or []:
+            if rule["id"] == rule_id and (rule.get("why") or "").startswith("You answered"):
+                end = " We are not sure what this line means. Ask the office" if rule["mark"] == "unknown" else ""
+                rule["why"] = f"You answered {answer}: {detail.get('ask')}{end}"
+
+
 def ask_user(case, log=print):
     if case.asked:
         return {"error": "ask_user works only once"}
@@ -337,25 +377,45 @@ def ask_user(case, log=print):
         return {"error": "A scheme is not checked by both yet"}
     if not case.shortlist and case.finder_calls < 2:
         return {"error": "Nothing was found, and only one kind of search was tried"}
+    _use_held(case, log)
     rules, papers = _collect(case)
     if not rules and not papers:
         case.asked = True
         case.questions = {"details": [], "papers": []}
         return {"ask": "nothing needs an answer"}
-    joined = join_questions(case.facts(), rules, papers, log)
     lines = {r["id"]: {"scheme": SCHEMES.get(r["id"].split(":")[0], {}).get("name") or "", "line": r["line"] or r["words"]} for r in rules}
-    details, unclear, unchecked = check_questions(joined.get("details") or [], lines, log)
-    changed = {x["id"]: item for item in details if item.get("new") for x in item["rules"]}
-    for item_id in set(changed) | unclear | unchecked:
+    facts = case.facts()
+
+    def questions():
+        return check_questions(join_questions(facts, rules, [], log).get("details") or [], lines, log, facts)
+
+    def paper_groups():
+        return join_questions(facts, [], papers, log).get("papers") or [] if papers else []
+
+    with ThreadPoolExecutor(2) as pool:  # both at the same time
+        first, second = pool.submit(questions), pool.submit(paper_groups)
+        (details, unchecked), groups = first.result(), second.result()
+    for item in details:
+        item["ask"] = re.sub(r"\s*\(yes\s*/\s*no\)\s*$", "", item.get("ask") or "", flags=re.I)
+    changed = {i: item for item in details for i in item.get("new_ids") or []}
+    careful = {i for item in details for i in item.get("careful_ids") or []}
+    for item_id in set(changed) | unchecked:
         slug, rule_id = item_id.split(":", 1)
         for rule in case.reports[slug]["rules"]:
             if rule["id"] == rule_id and item_id in changed:
-                rule.update({"question": changed[item_id]["ask"], "good_answer": changed[item_id]["good_answer"], "good_answer_differs": False})
+                rule.update({"question": changed[item_id]["ask"], "good_answer": changed[item_id]["good_answer"],
+                             "unsure": item_id in careful, "good_answer_differs": False})  # an unclear line can never reject
             elif rule["id"] == rule_id:
                 rule["unsure"] = True  # nobody checked the question, or nobody knows what the rule means: it can never reject
-    details = sorted(details, key=lambda q: -len(q.get("slugs") or []))
-    case.questions = {"details": details[:5], "papers": joined.get("papers") or []}
-    case.unasked = details[5:]
+    asked = {x["id"] for d in details for x in d["rules"]}
+    for slug, report in case.reports.items():
+        for rule in (report or {}).get("rules") or []:
+            if f"{slug}:{rule['id']}" in asked - unchecked and rule.get("good_answer_differs"):
+                rule.update({"good_answer_differs": False, "unsure": False})  # the question check settled which answer is good
+    blocked = {s for s, report in case.reports.items() for r in (report or {}).get("rules") or []
+               if r.get("mark") == "unknown" and not r.get("group") and f"{s}:{r['id']}" not in asked}
+    details, case.unasked = pick_questions(details, list(case.shortlist), blocked)
+    case.questions = {"details": details, "papers": groups}
     case.asked = True
     case.status = "questions"
     return {"asked": len(case.questions["details"]) + len(case.questions["papers"]), "next": "the user answers now. Call report"}
@@ -437,9 +497,8 @@ def check_warnings(case, log=print):
     slugs = [s for s in case.shortlist if s not in case.warnings and case.result(s) in GOOD]
 
     def one(slug):
-        lines, found = [], None
-        if not _late(case):
-            found = _try(lambda: find_warnings(number_scheme(slug), lines.append), lines.append)
+        lines = []  # this runs even when the time is over, because without it nobody can be told yes
+        found = _try(lambda: find_warnings(number_scheme(slug), lines.append), lines.append)
         with _print:
             for line in lines:
                 log("  " + line)
@@ -485,10 +544,12 @@ def _fill_unchecked(case):
             case.reports[slug] = None
 
 
-def start(message, tab="General", details="", log=print):
-    case = Case(message, tab, details)
+def start(message, tab="General", details="", papers=(), log=print):
+    case = Case(message, tab, details, papers)
     case.deadline = time.time() + LIMIT
     first = _try(lambda: front_desk(case, log), log) or {"action": "pass", "part": "", "other_tab": "", "to_user": ""}
+    if first.get("action") == "pass" and not first.get("part"):
+        first = {**first, "to_user": "", "other_tab": ""}  # nothing was left out, so there is nothing to tell
     case.to_user, case.other_tab = first.get("to_user") or "", first.get("other_tab") or ""
     if first.get("action") != "pass":
         case.status = first["action"]
@@ -571,7 +632,11 @@ def finish(case, detail_answers_in, paper_answers, log=print):
     paper_map = _paper_map(case, paper_answers)
     for group in case.questions.get("papers") or []:
         case.answered.append({"question": group.get("label") or "", "answer": paper_map.get((group.get("ids") or [""])[0], "")})
+        if group.get("label") and case.answered[-1]["answer"] in ("yes", "no"):
+            case.held.append({"name": group["label"], "answer": case.answered[-1]["answer"]})
     _apply_case(case, rule_map, paper_map)
+    for detail, item in zip(case.questions.get("details") or [], case.answered):
+        _show_question(case, detail, item["answer"])
     case.rejected = sum(1 for s in case.shortlist if case.result(s) == "not_eligible")
     try:
         done = manager(case, log, reason="new answers came")
@@ -582,6 +647,7 @@ def finish(case, detail_answers_in, paper_answers, log=print):
         _safety_finish(case, log)
     _copy_papers(case, paper_map)
     _fill_unchecked(case)
+    _use_held(case, log)
     check_warnings(case, log)
     case.status = "results"
     return case
@@ -607,5 +673,5 @@ def results(case):
 
 def answer(message, tab="General", details="", log=print):
     """Old entry: start only."""
-    case = start(message, tab, details, log)
+    case = start(message, tab, details, log=log)
     return {"kind": case.status, "to_user": case.to_user, "other_tab": case.other_tab, "case": case}
