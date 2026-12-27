@@ -304,38 +304,27 @@ def _clue(slug, report):
     return None
 
 
-def _follow_clues(case, slugs, log):
-    """A clue starts one web search. When it finds a rule, the Rule agent reads the scheme again with it."""
-    found = [(s, _clue(s, case.first.get(s))) for s in case.shortlist if s in slugs and s not in case.web]
-    for slug, clue in found:
-        if clue:
-            case.web[slug] = {"clue": clue[0], "words": clue[1], "status": "not_checked", "lines": [], "confirm": []}
-    left = WEB_CHECKS - sum(x["status"] != "not_checked" for x in case.web.values())
-    go = [s for s, clue in found if clue][:max(0, left)]
-    if not go or _late(case):
-        return
-
-    def one(slug):
-        lines, item = [], case.web[slug]
-        lines.append(f"  [code] clue: {item['words']}")
-        found_now = _try(lambda: missing_rules(read_scheme(slug), item["words"], lines.append), lines.append)
-        rules, confirm = found_now or ([], [])
-        report = None
-        if found_now is not None:
-            item.update(status="found" if rules or confirm else "nothing", lines=rules, confirm=confirm)
-            _keep_lines(slug, rules)
-        if rules and not _late(case):
-            report = _try(lambda: rule_agent(slug, case.task(), log=lines.append), lines.append)
-        with _print:
-            log(f"  --- {SCHEMES.get(slug, {}).get('name') or slug}")
-            for line in lines:
-                log("  " + line)
-            for x in rules:
-                log(f"    [Web agent] found a rule: {x['text']}")
-        return slug, report
-
-    for slug, report in _run_many(go, one, log):
-        case.first[slug] = report or case.first[slug]
+def _follow_clue(case, slug, report, clue, log):
+    """A clue starts one web search. When it finds a rule, the Rule agent reads the scheme again with it.
+    Returns the report to use, and what the web search brought."""
+    item = {"clue": clue[0], "words": clue[1], "status": "not_checked", "lines": [], "confirm": []}
+    lines = [f"  [code] clue: {item['words']}"]
+    log(f"    [Web agent] uses web_search for {slug}")
+    found_now = _try(lambda: missing_rules(read_scheme(slug), item["words"], lines.append), lines.append)
+    rules, confirm = found_now or ([], [])
+    again = None
+    if found_now is not None:
+        item.update(status="found" if rules or confirm else "nothing", lines=rules, confirm=confirm)
+        _keep_lines(slug, rules)
+    if rules and not _late(case):
+        again = _try(lambda: rule_agent(slug, case.task(), log=lines.append), lines.append)
+    with _print:
+        log(f"  --- {SCHEMES.get(slug, {}).get('name') or slug}")
+        for line in lines:
+            log("  " + line)
+        for x in rules:
+            log(f"    [Web agent] found a rule: {x['text']}")
+    return again or report, item
 
 
 def _run_most(case, slugs, one, log):
@@ -374,6 +363,18 @@ def call_rule(case, slugs, log=print):
     if not slugs:
         return {"error": "None of these is waiting to be checked", "waiting": case.waiting()}
 
+    # a very short scheme always has a clue, so the best ones keep their web search. The others take what is left
+    left = max(0, WEB_CHECKS - sum(x["status"] != "not_checked" for x in case.web.values()))
+    kept = [s for s in case.shortlist if s in slugs and s not in case.web and (_clue(s, {"rules": []}) or ("",))[0] == "short"][:left]
+    free, lock = [left - len(kept)], threading.Lock()
+
+    def may_search(slug):
+        with lock:
+            if slug in kept:
+                return True
+            free[0] -= 1
+            return free[0] >= 0
+
     def one(slug):
         lines = []
         report = NOT_READ
@@ -383,24 +384,29 @@ def call_rule(case, slugs, log=print):
                 report = rule_agent(slug, case.task(), log=lines.append)
             except Exception as e:
                 lines.append(f"  [code] could not check this scheme: {e}")
-        early = None
+        early = item = None
         with _print:
             log(f"  --- {SCHEMES.get(slug, {}).get('name') or slug}")
             for line in lines:
                 log("  " + line)
-        if report and report != NOT_READ and not _clue(slug, report) and not _late(case):
-            # the Skeptic does not wait for the other schemes. A scheme with a clue goes to the web first
+        clue = _clue(slug, report) if report and report != NOT_READ and slug not in case.web else None
+        if clue:
+            item = {"clue": clue[0], "words": clue[1], "status": "not_checked", "lines": [], "confirm": []}
+            if not _late(case) and may_search(slug):
+                report, item = _follow_clue(case, slug, report, clue, log)
+        if report and report != NOT_READ and not _late(case):  # the Skeptic does not wait for the other schemes
             log("  [Skeptic agent] starts early")
             early = _double(case, slug, report)
-        return slug, report, early
+        return slug, report, early, item
 
     ready, slow = _run_most(case, slugs, one, log)
-    for slug, report, early in ready:
+    for slug, report, early, item in ready:
+        if item:
+            case.web[slug] = item
         if report != NOT_READ:
             case.first[slug] = report
         if early and early[1] != NOT_READ:
             case.early[slug] = early
-    _follow_clues(case, [x[0] for x in ready], log)
     told = {"checked": [x[0] for x in ready], "still_waiting": case.waiting()}
     if slow:
         told["slow"] = {"schemes": slow, "note": "Go on with the others. These are checked after the user has answered"}
@@ -607,6 +613,14 @@ def _manager_task(case, reason=""):
             f"Still open: {'; '.join(open_)}" + (f"\nReason: {reason}" if reason else ""))
 
 
+def _over(case):
+    """On the website: the time of this round is over, and the work goes on in the next one."""
+    return bool(getattr(case, "more", False)) and _late(case)
+
+
+OVER = {"error": "The time of this round is over. Call report now. The work goes on in the next round"}
+
+
 def manager(case, log=print, reason=""):
     if _late(case):
         return None
@@ -618,10 +632,10 @@ def manager(case, log=print, reason=""):
         task=_manager_task(case, reason),
         tools=[CALL_PROFILE, CALL_FINDER, CALL_RULE, CALL_SKEPTIC, ASK_USER, MANAGER_REPORT],
         do={"call_profile": lambda: call_profile(case, lambda x: log("  " + x)),
-            "call_finder": lambda reason: finder(case, reason, lambda x: log("  " + x)),
-            "call_rule": lambda slugs: call_rule(case, slugs, lambda x: log("  " + x)),
-            "call_skeptic": lambda slugs: call_skeptic(case, slugs, lambda x: log("  " + x)),
-            "ask_user": lambda: ask_user(case, lambda x: log("  " + x))},
+            "call_finder": lambda reason: OVER if _over(case) else finder(case, reason, lambda x: log("  " + x)),
+            "call_rule": lambda slugs: OVER if _over(case) else call_rule(case, slugs, lambda x: log("  " + x)),
+            "call_skeptic": lambda slugs: OVER if _over(case) and not case.early else call_skeptic(case, slugs, lambda x: log("  " + x)),
+            "ask_user": lambda: OVER if _over(case) and (case.waiting() or case.pending()) else ask_user(case, lambda x: log("  " + x))},
         check=lambda r: [] if case.status == "questions" else not_finished(case),
         max_turns=MANAGER_TURNS, log=log)
 
@@ -738,6 +752,7 @@ def start(message, tab="General", details="", papers=(), log=print, more=False):
 
 
 def _start_rest(case, log, more):
+    case.more = more
     try:
         done = manager(case, log)
     except Exception as e:
@@ -828,6 +843,7 @@ def finish(case, detail_answers_in, paper_answers, log=print, more=False):
 
 
 def _finish_rest(case, log, more, paper_map=None):
+    case.more = more
     done = True
     if _left(case):
         try:

@@ -105,6 +105,8 @@ def _check_profile(report, message):
             problems.append(f"These words are not in the message: {words}")
         for fact in need.get("facts") or []:
             _clean_fact(fact)
+            if fact.get("who") == kind and kind not in WHO:
+                fact["who"] = "helped"  # "daughter" is the person who needs the help
             problems += _fact_problems(fact, message)
         need["facts"] = _unique(need.get("facts") or [])
     return problems
