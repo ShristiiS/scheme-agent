@@ -430,6 +430,32 @@ def _faults(p, detail):
     return bad
 
 
+_items = QUESTION_REPORT["input_schema"]["properties"]
+ONE_REPORT = {"name": "report", "description": "Say which question you read, and what is wrong with it.", "input_schema": {
+    "type": "object", "properties": {"read": _items["read"], "problems": _items["problems"]}, "required": ["read", "problems"]}}
+SAME_REPORT = {"name": "report", "description": "Say which questions one answer settles, and the topic of every question.", "input_schema": {
+    "type": "object", "properties": {"read": _items["read"], "same": _items["same"], "topics": _items["topics"]}, "required": ["read", "topics", "same"]}}
+
+
+def _check_together(ask, rows, check_one, check_same, log, fine):
+    """Every question has its own checker, and one more looks for questions that mean the same. All at the same time."""
+    log(f"  [Skeptic agent] checks {len(rows)} questions")
+
+    def one(row):
+        q = row["question_id"]
+        work = lambda: ask("Skeptic agent", "Find out if this question would judge someone wrongly.", ONE_REPORT, "the question you read, and the problems you can prove",
+                           [row], lambda r: check_one(q, r))
+        return q, work() or fine.get(q) or work()  # only this question is checked again, never all of them
+
+    def same():
+        return ask("Skeptic agent", "Find the questions that one answer settles.", SAME_REPORT, "the topic of every question, and the questions that belong together",
+                   rows, check_same) if len(rows) > 1 else {"same": []}
+
+    with ThreadPoolExecutor(len(rows) + 1) as pool:
+        together, single = pool.submit(same), list(pool.map(one, rows))
+    return dict(single), together.result()
+
+
 def check_questions(details, lines, log=print, facts=""):
     """The Skeptic reads each question once, with every line it belongs to. When it proves a question wrong, its question is asked.
     No question is ever dropped. lines: {id: {"scheme", "line"}}. Returns the details, and the ids nobody checked."""
@@ -439,29 +465,27 @@ def check_questions(details, lines, log=print, facts=""):
     by_q = {f"Q{n}": d for n, d in enumerate(details, 1)}
     rows = [{"question_id": q, "question": d["ask"], "belongs_to": [
         {"id": x["id"], **(lines.get(x["id"]) or {}), "answer_that_meets_the_rule": _meets(d, x)} for x in d["rules"]]} for q, d in by_q.items()]
-    last = {}
 
-    def check(r):
-        bad = {q: [] for q in by_q}
-        for q in by_q:
-            if q not in (r.get("read") or []):
-                bad[q].append("you did not read this question")
-        other, used = [], set()
-        for p in r.get("problems") or []:
-            q, ids = p.get("question_id"), p.get("ids") or []
-            if q not in by_q:
-                other.append(f"There is no question {q}")
-                continue
-            own = {x["id"] for x in by_q[q]["rules"]}
+    fine = {}  # the last report of each checker that was in order
+
+    def check_one(q, r):
+        bad, used, own = [] if q in (r.get("read") or []) else ["you did not read this question"], set(), {x["id"] for x in by_q[q]["rules"]}
+        mine = [p for p in r.get("problems") or [] if p.get("question_id") == q]  # each checker speaks only about its own question
+        for p in mine:
+            ids = p.get("ids") or []
             if not ids or any(i not in own or i in used for i in ids):
-                bad[q].append("use only the ids under this question, each one once")
+                bad.append("use only the ids under this question, each one once")
             used.update(ids)
-            bad[q] += _faults(p, by_q[q])
-        for q in {p.get("question_id") for p in r.get("problems") or []} & set(by_q):
-            rest = [x["id"] for x in by_q[q]["rules"] if x["id"] not in used]
-            if rest:
-                bad[q].append(f"your question replaces the old one for every line under it. Add these ids too: {', '.join(rest)}")
-        joined = set()
+            bad += _faults(p, by_q[q])
+        rest = [i for i in own if i not in used]
+        if mine and rest:
+            bad.append(f"your question replaces the old one for every line under it. Add these ids too: {', '.join(sorted(rest))}")
+        if not bad:
+            fine[q] = r
+        return bad
+
+    def check_same(r):
+        other, joined = [], set()
         for group in r.get("same") or []:
             qs = group.get("question_ids") or []
             if len(set(qs)) < 2 or any(q not in by_q or q in joined for q in qs) or not _one_question(group.get("question")) or group.get("good_answer") not in ("yes", "no"):
@@ -475,8 +499,9 @@ def check_questions(details, lines, log=print, facts=""):
             qs = qs & set(by_q)
             if len(qs) > 1 and not any(qs <= g for g in together):
                 other.append(f"{', '.join(sorted(qs))} have the same topic. Put them together in same, or give them different topics")
-        last.update(report=r, same=[] if other else r.get("same") or [], bad={q for q, why in bad.items() if why})
-        return other + [f"{q}: {why}" for q, all_ in bad.items() for why in all_]
+        if not other:
+            fine["same"] = r
+        return other
 
     def ask(role, goal, tool, report, rows, check):
         try:
@@ -487,15 +512,13 @@ def check_questions(details, lines, log=print, facts=""):
             log(f"  [code] the questions could not be checked: {e}")
             return None
 
-    found = ask("Skeptic agent", "Find the questions that would judge someone wrongly.", QUESTION_REPORT,
-                "every question you read, and the problems you can prove", rows, check)
-    if not found and not last:
-        return details, {x["id"] for d in details for x in d["rules"]}
-    # out of turns: the corrections that were in order still count, and for the others the old question stays
-    skip = set() if found else last["bad"]
+    single, together = _check_together(ask, rows, check_one, check_same, log, fine)
+    single, together = {q: single.get(q) or fine.get(q) for q in by_q}, together or fine.get("same")
+    # a question whose checker did not finish stays as it is, and its answer can never reject anyone
+    skip = {q for q in by_q if not single.get(q)}
     unchecked = {x["id"] for q in skip for x in by_q[q]["rules"]}
-    problems = [{**p, "question": _one_question(p.get("question"))} for p in (found or last["report"]).get("problems") or [] if p.get("question_id") in by_q and p["question_id"] not in skip]
-    same = [g for g in (found.get("same") if found else last["same"]) or [] if not set(g["question_ids"]) & skip]
+    problems = [{**p, "question": _one_question(p.get("question"))} for q in by_q if q not in skip for p in single[q].get("problems") or [] if p.get("question_id") == q]
+    same = [g for g in (together or {}).get("same") or [] if not set(g["question_ids"]) & skip]
     unclear = {i for p in problems if p["kind"] == "unclear" for i in p["ids"]}
     joined = {q for g in same for q in g["question_ids"]}
     problems = [p for p in problems if p["question_id"] not in joined]  # one question for all of them replaces the single corrections

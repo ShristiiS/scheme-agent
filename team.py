@@ -18,8 +18,9 @@ ORDER = ["eligible", "fits_rules", "can_be_eligible", "not_confirmed", "not_elig
 GOOD = ("eligible", "fits_rules", "can_be_eligible")  # fits_rules: every rule is met, and only papers are left to tick
 DOUBT = ("name_and_rules", "two_rules", "not_checked")  # the scheme's own text does not fit together
 SHORT = 150  # letters. Rules this short may not be the whole story
-PATIENCE = 25  # seconds. When most schemes are ready, the Manager waits only this long for the slow ones
-ROUNDS = 3  # how many times the website may go on after the time is over
+SPLIT = 110  # seconds. On the website, the questions get a new request of their own after this
+PATIENCE = 40  # seconds. When most schemes are ready, the Manager waits only this long for the slow ones
+ROUNDS = 4  # how many times the website may go on after the time is over
 WEB_CHECKS = 2  # clues that are searched for one question, 1 search each
 _print = threading.Lock()
 
@@ -50,6 +51,9 @@ class Case:
         self.plans = {}
         self.answer = None
         self.later = []  # slow schemes. They are checked after the user has answered
+        self.running, self.done, self.turn = set(), {}, threading.Condition()  # agents that are working now
+        self.more = False  # on the website: saves the work after every step
+        self.split = False
         self.early = {}  # what the Skeptic already checked while other schemes were still being read
         self.rounds = 0  # how many times the work went on after the time was over
         self.web = {}  # the clues: {slug: {"clue", "words", "status", "lines"}}
@@ -328,32 +332,41 @@ def _follow_clue(case, slug, report, clue, log):
 
 
 def _run_most(case, slugs, one, log):
-    """All together. One slow scheme never holds up the others: it is checked after the user has answered."""
-    came, out = queue.Queue(), []
+    """All together. One slow scheme never holds up the others. It keeps working, and its result is taken when it is ready."""
+    name, done, turn = one.__qualname__.split(".")[0], case.done, case.turn
 
     def work(slug):
         try:
-            came.put(one(slug))
+            result = one(slug)
         except Exception as e:
             log(f"  [code] an agent stopped: {type(e).__name__}: {e}")
-            came.put(None)
+            result = None
+        with turn:
+            done[(name, slug)] = result
+            turn.notify_all()
 
     for slug in slugs:
-        threading.Thread(target=work, args=(slug,), daemon=True).start()
+        if (name, slug) not in case.running:  # never start the same work twice
+            case.running.add((name, slug))
+            threading.Thread(target=work, args=(slug,), daemon=True).start()
     most, until = max(2, (len(slugs) * 6 + 9) // 10), None
-    while len(out) < len(slugs):
-        if until is None and case.phase == "start" and len(out) >= most:
-            until = time.time() + PATIENCE
-        try:
-            out.append(came.get(timeout=max(0.01, until - time.time()) if until else None))
-        except queue.Empty:
-            break
-    out = [x for x in out if x]
-    slow = [s for s in slugs if s not in {x[0] for x in out}] if len(out) < len(slugs) and until else []
+    with turn:
+        while True:
+            ready = [s for s in slugs if (name, s) in done]
+            if len(ready) == len(slugs):
+                break
+            if until is None and case.phase == "start" and len(ready) >= most:
+                until = time.time() + PATIENCE
+            if until is not None and time.time() >= until:
+                break
+            turn.wait(max(0.01, until - time.time()) if until else 1)
+        out = [done.pop((name, s)) for s in ready]
+    case.running -= {(name, s) for s in ready}
+    slow = [s for s in slugs if s not in ready]
+    case.later = [s for s in case.later if s not in ready] + [s for s in slow if s not in case.later]
     if slow:
-        case.later += slow
         log(f"  [code] slow, checked after the answers: {', '.join(SCHEMES.get(s, {}).get('name') or s for s in slow)}")
-    return out, slow
+    return [x for x in out if x], slow
 
 
 def call_rule(case, slugs, log=print):
@@ -532,9 +545,6 @@ def ask_user(case, log=print):
         return check_questions(join_questions(facts, rules, [], log).get("details") or [], lines, log, facts)
 
     details, unchecked = questions()
-    if unchecked and not _late(case):  # nobody may see a question that was not checked
-        log("  [code] the questions were not checked. Once more")
-        details, unchecked = questions()
     changed = {i: item for item in details for i in item.get("new_ids") or []}
     careful = {i for item in details for i in item.get("careful_ids") or []}
     for item_id in set(changed) | unchecked:
@@ -579,7 +589,7 @@ MANAGER_REPORT = {"name": "report", "description": "Call this when you can do no
 
 
 def not_finished(case):
-    if _late(case):
+    if _late(case) or case.split:
         return []
     if case.phase == "finish" and not case.new_facts_done:
         return ["Not finished: call the Finder with reason new_facts"]
@@ -615,7 +625,31 @@ def _manager_task(case, reason=""):
 
 def _over(case):
     """On the website: the time of this round is over, and the work goes on in the next one."""
-    return bool(getattr(case, "more", False)) and _late(case)
+    return bool(case.more) and (_late(case) or case.split)
+
+
+def _questions_now(case, log):
+    """Choosing the questions takes a while. On the website it starts in a new request when much time is gone."""
+    if case.more and case.rounds < ROUNDS and time.time() > case.deadline - LIMIT + SPLIT and not (case.waiting() or case.pending()):
+        case.split = True
+        return OVER
+    ready = [s for s in case.later if ("call_rule", s) in case.done]
+    if ready:  # a slow scheme is ready after all
+        call_rule(case, ready, log)
+        call_skeptic(case, ready, log)
+    return ask_user(case, log)
+
+
+def _save(case):
+    if callable(case.more):
+        _try(lambda: case.more(case), lambda text: None)
+
+
+def _saving(case, work):
+    """The website keeps the work after every step. When a request is cut off, the page goes on from there."""
+    told = work()
+    _save(case)
+    return told
 
 
 OVER = {"error": "The time of this round is over. Call report now. The work goes on in the next round"}
@@ -632,10 +666,10 @@ def manager(case, log=print, reason=""):
         task=_manager_task(case, reason),
         tools=[CALL_PROFILE, CALL_FINDER, CALL_RULE, CALL_SKEPTIC, ASK_USER, MANAGER_REPORT],
         do={"call_profile": lambda: call_profile(case, lambda x: log("  " + x)),
-            "call_finder": lambda reason: OVER if _over(case) else finder(case, reason, lambda x: log("  " + x)),
-            "call_rule": lambda slugs: OVER if _over(case) else call_rule(case, slugs, lambda x: log("  " + x)),
-            "call_skeptic": lambda slugs: OVER if _over(case) and not case.early else call_skeptic(case, slugs, lambda x: log("  " + x)),
-            "ask_user": lambda: OVER if _over(case) and (case.waiting() or case.pending()) else ask_user(case, lambda x: log("  " + x))},
+            "call_finder": lambda reason: OVER if _over(case) else _saving(case, lambda: finder(case, reason, lambda x: log("  " + x))),
+            "call_rule": lambda slugs: OVER if _over(case) else _saving(case, lambda: call_rule(case, slugs, lambda x: log("  " + x))),
+            "call_skeptic": lambda slugs: OVER if _over(case) and not case.early else _saving(case, lambda: call_skeptic(case, slugs, lambda x: log("  " + x))),
+            "ask_user": lambda: OVER if _over(case) and (case.split or case.waiting() or case.pending()) else _questions_now(case, lambda x: log("  " + x))},
         check=lambda r: [] if case.status == "questions" else not_finished(case),
         max_turns=MANAGER_TURNS, log=log)
 
@@ -720,7 +754,7 @@ def _left(case):
 
 def _go_on(case, more):
     """The website can continue in a new request. Then a slow reply never ends the work early."""
-    if not more or not _late(case) or case.rounds >= ROUNDS:
+    if not more or not (_late(case) or case.split) or case.rounds >= ROUNDS:
         return False
     case.rounds += 1
     case.status = "continue"
@@ -851,6 +885,7 @@ def _finish_rest(case, log, more, paper_map=None):
         except Exception as e:
             log(f"  [code] the Manager stopped: {e}")
             done = None
+    case.split = bool(more) and time.time() > case.deadline - LIMIT + SPLIT  # the last steps need time too
     if _go_on(case, more):
         return case
     if done is None or not_finished(case):
@@ -867,7 +902,7 @@ def _finish_rest(case, log, more, paper_map=None):
 def go_on(case, log=print, more=True):
     """The next round, with a new clock. Everything that was already checked is kept."""
     case.deadline = time.time() + LIMIT
-    case.status = ""
+    case.status, case.split = "", False
     return _finish_rest(case, log, more) if case.phase == "finish" else _start_rest(case, log, more)
 
 

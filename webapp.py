@@ -93,6 +93,14 @@ def pack(case, extra):
     return _sign(body) + "." + body.decode()
 
 
+def pack_to_go_on(case, extra):
+    """The work so far. When a request is cut off, the page sends this back and the agents go on from there."""
+    kept = json.loads(case.to_json())
+    kept["status"] = "continue"
+    body = base64.urlsafe_b64encode(zlib.compress(json.dumps({"case": json.dumps(kept, ensure_ascii=False), "at": time.time(), **extra}).encode()))
+    return _sign(body) + "." + body.decode()
+
+
 def unpack(token):
     sign, _, body = str(token or "").partition(".")
     if not body or not hmac.compare_digest(sign.encode(), _sign(body.encode()).encode()):
@@ -125,6 +133,8 @@ def progress(line):
         except ValueError:
             return None
         return {"agent": "finder", "key": "words", "text": str(told.get("words") or told.get("name") or "")[:120]}
+    if re.match(r"\[Skeptic agent\] checks \d+ questions", text):
+        return {"agent": "skeptic", "key": "each", "n": int(re.search(r"\d+", text)[0])}
     if text.startswith("[Skeptic agent] starts early"):
         return {"agent": "skeptic", "key": "early"}
     if text.startswith("[code] slow, checked after the answers:"):
@@ -207,11 +217,12 @@ def work(data, address, send):
             send({"type": "step", **event})
 
     lang = "hi" if data.get("lang") == "hi" else "en"
+    save = lambda case: send({"type": "saved", "state": pack_to_go_on(case, {"lang": lang})})
     if data.get("state"):
         case, kept = unpack(data["state"])
         lang = kept.get("lang") or lang
         if case.status == "continue":
-            go_on(case, log)
+            go_on(case, log, more=save)
             return last_event(case, lang, None, log)
         given = data.get("answers") if isinstance(data.get("answers"), list) else []
         answers = []
@@ -220,7 +231,7 @@ def work(data, address, send):
             fine = a.isdecimal() and len(a) <= 9 if d["type"] == "number" else a in ("yes", "no")
             answers.append(a if fine else "not_known")
         send({"type": "step", "agent": "manager", "key": "answers"})
-        finish(case, answers, {}, log=log, more=True)
+        finish(case, answers, {}, log=log, more=save)
     else:
         message, details, papers, tab = read_form(data)
         if not allowed(address):
@@ -228,7 +239,7 @@ def work(data, address, send):
         if language(message, lang) and not language(message, "en"):
             details = (details + " Write to the user in Hindi.").strip()
         send({"type": "step", "agent": "manager", "key": "start"})
-        case = start(message, tab, details, papers, log=log, more=True)
+        case = start(message, tab, details, papers, log=log, more=save)
     return last_event(case, lang, None, log)
 
 
