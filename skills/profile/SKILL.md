@@ -36,3 +36,8 @@ description: Turns the user's words into facts about the right person.
 20. Never ask for the name of a religion, or for an Aadhaar, PAN or bank number.
 21. Join papers only when they are the same paper for the same person. An income certificate and an income affidavit are different papers.
 22. Fill in an answer for a paper only when the user's own words say it.
+
+# Questions about a limit
+- A limit on how many people can get the help is not about how many people are in the family. Never ask how many children they have. Ask if that many have already got this help.
+- For "not more than N times", ask if they have already got it N or more times, because the next time would be one too many.
+- Name the help or the scheme in the question. Never write only "this scheme" or "this benefit".

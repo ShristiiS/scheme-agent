@@ -172,7 +172,7 @@ def show_results(case, write_in, log):
         out.append({
             "name": simple.get("short_name") or r["name"], "full_name": r["name"], "state": r["state"],
             "result": "eligible" if fits else r["result"], "asked_for": r["asked_for"],
-            "gives": r["gives"] or re.sub(r"[*#>]+", "", r["benefits"])[:500].strip(),
+            "gives": r["gives"] or simple.get("gives") or re.sub(r"[*#>]+", "", r["benefits"])[:500].strip(),
             "why": simple.get("why") or (" ".join(dict.fromkeys(passed))[:300] if fits else own), "next": simple.get("next") or "",
             "have": [named.get(p["words"], p["words"]) for p in r["papers"] if p.get("mark") == "have"],
             "need": [named.get(p["words"], p["words"]) for p in r["papers"] if p.get("mark") in ("needed", "missing")],

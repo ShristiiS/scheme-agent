@@ -324,8 +324,8 @@ function drawQuestions(){
  const q=last.questions;$("qt").textContent=t("qt",q.length);
  $("qs").replaceChildren(...q.map((x,i)=>{
   const a=x.kind==="number"?el("input",{inputmode:"numeric",maxlength:9,"aria-label":x.ask,placeholder:t("num")}):null;
-  if(a){a.value=/^\d+$/.test(answers[i]||"")?answers[i]:"";a.addEventListener("input",()=>{a.value=a.value.replace(/\D/g,"");answers[i]=a.value;missed=false;count()})}
-  const b=(a?["not_known"]:["yes","no","not_known"]).map(v=>el("button",{"aria-pressed":answers[i]===v,on:()=>{answers[i]=v;missed=false;drawQuestions()}},t(v==="not_known"?"dont":v)));
+  if(a){a.value=/^\d+$/.test(answers[i]||"")?answers[i]:"";a.addEventListener("input",()=>{a.value=a.value.replace(/\D/g,"");answers[i]=a.value;missed=false;for(const o of a.parentElement.querySelectorAll("button"))o.setAttribute("aria-pressed","false");count()})}
+  const b=(a?["not_known"]:["yes","no","not_known"]).map(v=>el("button",{"aria-pressed":answers[i]===v,on:e=>{answers[i]=v;missed=false;for(const o of e.currentTarget.parentElement.querySelectorAll("button"))o.setAttribute("aria-pressed",o===e.currentTarget);if(a)a.value="";count()}},t(v==="not_known"?"dont":v)));
   return el("div",{cls:"q"},el("span",{cls:"n"},String(i+1)),el("div",{},el("h3",{},x.ask),x.for.length?el("small",{},t("for")+x.for.join("; ")):null),el("div",{cls:"ans",role:"group","aria-label":x.ask},a,...b))}));count()}
 function count(){const n=last.questions.length,d=answers.filter(Boolean).length;$("qc").textContent=missed&&d<n?t("left",n-d):t("done",d,n);$("qc").style.color=missed&&d<n?"#B3261E":""}
 

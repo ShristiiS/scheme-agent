@@ -4,7 +4,9 @@ from agents import run_agent
 
 ITEM = {"type": "object", "properties": {
     "slug": {"type": "string"}, "short_name": {"type": "string"}, "why": {"type": "string"},
-    "next": {"type": "string", "description": "empty for a scheme that fits"}}, "required": ["slug", "short_name", "why", "next"]}
+    "next": {"type": "string", "description": "empty for a scheme that fits"},
+    "gives": {"type": "string", "description": "only when the task shows what_it_gives: what this user gets, in one simple line. Otherwise empty"}},
+    "required": ["slug", "short_name", "why", "next", "gives"]}
 EXPLAIN = {"name": "report", "description": "Say every result in simple words.", "input_schema": {
     "type": "object", "properties": {"schemes": {"type": "array", "items": ITEM}}, "required": ["schemes"]}}
 SAY = {"name": "report", "description": "Give every line in the user's language.", "input_schema": {
@@ -39,6 +41,8 @@ def explain(message, details, rows, write_in, log=print):
             item["why_not_sure"] = [w.get("reason") or w.get("words") or "" for w in r["warnings"]]
         elif not r["rules"]:
             item["why_not_sure"] = ["We could not finish checking the rules of this scheme"]
+        if r["result"] in FITS and not r["gives"]:
+            item["what_it_gives"] = (r.get("benefits") or "")[:1500]
         shown.append(item)
     slugs = {r["slug"] for r in rows}
     fits = {r["slug"] for r in rows if r["result"] in FITS}
@@ -49,7 +53,7 @@ def explain(message, details, rows, write_in, log=print):
         if {x.get("slug") for x in items} != slugs or len(items) != len(slugs):
             bad.append("Write every scheme once, with its own slug")
         for x in items:
-            text = " ".join(x.get(k) or "" for k in ("short_name", "why", "next"))
+            text = " ".join(x.get(k) or "" for k in ("short_name", "why", "next", "gives"))
             if not (x.get("short_name") or "").strip() or not (x.get("why") or "").strip():
                 bad.append(f"{x.get('slug')}: short_name or why is empty")
             if x.get("slug") not in fits and not (x.get("next") or "").strip():

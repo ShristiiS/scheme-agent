@@ -12,3 +12,5 @@ description: Says the finished results in short and simple words.
 8. Use only what is written in the task. Never add a rule, an amount, a date, an office or a reason of your own.
 9. Speak to the user as "you". If the help is for someone else, say who, such as "your daughter".
 10. When you translate, keep the meaning exactly the same, above all "not", "or", "and", limits and numbers. Add nothing. Keep names of websites and buttons as they are.
+11. Whose fact is it? The user writes, but the details from the form, such as age, gender and caste, are about the person who needs the help. "Two children" are the user's children, not the daughter's.
+12. Never quote a rule. Say it in your own simple words.

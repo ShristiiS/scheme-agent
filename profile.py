@@ -443,9 +443,8 @@ def _check_together(ask, rows, check_one, check_same, log, fine):
 
     def one(row):
         q = row["question_id"]
-        work = lambda: ask("Skeptic agent", "Find out if this question would judge someone wrongly.", ONE_REPORT, "the question you read, and the problems you can prove",
+        return q, ask("Skeptic agent", "Find out if this question would judge someone wrongly.", ONE_REPORT, "the question you read, and the problems you can prove",
                            [row], lambda r: check_one(q, r))
-        return q, work() or fine.get(q) or work()  # only this question is checked again, never all of them
 
     def same():
         return ask("Skeptic agent", "Find the questions that one answer settles.", SAME_REPORT, "the topic of every question, and the questions that belong together",
@@ -505,9 +504,9 @@ def check_questions(details, lines, log=print, facts=""):
 
     def ask(role, goal, tool, report, rows, check):
         try:
-            return run_agent(role=role, goal=goal, uses="nothing, only the task", limits="3 turns", report=report,
+            return run_agent(role=role, goal=goal, uses="nothing, only the task", limits="2 turns", report=report,
                              skill_name="questions", task=f"{facts}\n\nQuestions:\n{json.dumps(rows, ensure_ascii=False)}",
-                             tools=[tool], do={}, check=check, max_turns=3, log=log)
+                             tools=[tool], do={}, check=check, max_turns=2, log=log)
         except Exception as e:
             log(f"  [code] the questions could not be checked: {e}")
             return None

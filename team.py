@@ -19,6 +19,7 @@ GOOD = ("eligible", "fits_rules", "can_be_eligible")  # fits_rules: every rule i
 DOUBT = ("name_and_rules", "two_rules", "not_checked")  # the scheme's own text does not fit together
 SHORT = 150  # letters. Rules this short may not be the whole story
 SPLIT = 110  # seconds. On the website, the questions get a new request of their own after this
+FINISH_WAIT = 90  # seconds. After the answers, nobody waits longer than this for one more scheme
 PATIENCE = 40  # seconds. When most schemes are ready, the Manager waits only this long for the slow ones
 ROUNDS = 4  # how many times the website may go on after the time is over
 WEB_CHECKS = 2  # clues that are searched for one question, 1 search each
@@ -51,6 +52,7 @@ class Case:
         self.plans = {}
         self.answer = None
         self.later = []  # slow schemes. They are checked after the user has answered
+        self.matched = []  # schemes whose papers were compared with the user's
         self.running, self.done, self.turn = set(), {}, threading.Condition()  # agents that are working now
         self.more = False  # on the website: saves the work after every step
         self.split = False
@@ -95,7 +97,7 @@ class Case:
         return result
 
     def to_json(self):
-        keep = ("later", "rounds", "message", "tab", "details", "part", "profile", "shortlist", "first", "reports", "questions",
+        keep = ("later", "rounds", "matched", "message", "tab", "details", "part", "profile", "shortlist", "first", "reports", "questions",
                 "answered", "asked", "unasked", "finder_calls", "status", "to_user", "other_tab", "phase",
                 "new_facts_done", "rejected", "warnings", "plans", "answer", "held", "web")
         return json.dumps({k: getattr(self, k) for k in keep}, ensure_ascii=False)
@@ -349,7 +351,7 @@ def _run_most(case, slugs, one, log):
         if (name, slug) not in case.running:  # never start the same work twice
             case.running.add((name, slug))
             threading.Thread(target=work, args=(slug,), daemon=True).start()
-    most, until = max(2, (len(slugs) * 6 + 9) // 10), None
+    most, until = max(2, (len(slugs) * 6 + 9) // 10), time.time() + FINISH_WAIT if case.phase == "finish" else None
     with turn:
         while True:
             ready = [s for s in slugs if (name, s) in done]
@@ -363,6 +365,13 @@ def _run_most(case, slugs, one, log):
         out = [done.pop((name, s)) for s in ready]
     case.running -= {(name, s) for s in ready}
     slow = [s for s in slugs if s not in ready]
+    if case.phase == "finish":  # the answer does not wait. The page says that this check was not finished
+        for s in slow:
+            case.first[s] = case.first.get(s)
+            case.reports[s] = None
+        if slow:
+            log(f"  [code] not finished: {', '.join(SCHEMES.get(s, {}).get('name') or s for s in slow)}")
+        return [x for x in out if x], slow
     case.later = [s for s in case.later if s not in ready] + [s for s in slow if s not in case.later]
     if slow:
         log(f"  [code] slow, checked after the answers: {', '.join(SCHEMES.get(s, {}).get('name') or s for s in slow)}")
@@ -499,7 +508,10 @@ def _use_held(case, log):
         return
     if all(r.get("mark") != "needed" or case.result(s) not in GOOD for s, x in case.reports.items() for r in (x or {}).get("papers") or []):
         return
-    papers = [p for p in _collect(case)[1] if case.result(p["id"].split(":", 1)[0]) in GOOD]
+    papers = [p for p in _collect(case)[1] if case.result(p["id"].split(":", 1)[0]) in GOOD and p["id"].split(":", 1)[0] not in case.matched]
+    if not papers:
+        return
+    case.matched += sorted({p["id"].split(":", 1)[0] for p in papers})
     found = _try(lambda: match_papers(papers, case.held, case.facts(), log), log) or {}
     for slug in {i.split(":", 1)[0] for i in found}:
         mine = {i.split(":", 1)[1]: h for i, h in found.items() if i.startswith(slug + ":")}
@@ -876,25 +888,35 @@ def finish(case, detail_answers_in, paper_answers, log=print, more=False):
     return _finish_rest(case, log, more, paper_map)
 
 
+def _last_steps(case, log):
+    """For every scheme that fits: the user's papers, the scheme's own text, and the steps. All at the same time, and each one only once."""
+    with ThreadPoolExecutor(3) as pool:
+        for work in [pool.submit(step, case, log) for step in (_use_held, check_warnings, make_plans)]:
+            _try(work.result, log)
+
+
 def _finish_rest(case, log, more, paper_map=None):
     case.more = more
     done = True
     if _left(case):
+        # the schemes that already fit do not wait for the last search
+        ahead = threading.Thread(target=_last_steps, args=(case, log), daemon=True)
+        ahead.start()
         try:
             done = manager(case, log, reason="new answers came")
         except Exception as e:
             log(f"  [code] the Manager stopped: {e}")
             done = None
-    case.split = bool(more) and time.time() > case.deadline - LIMIT + SPLIT  # the last steps need time too
+        ahead.join()
+        _save(case)
+    case.split = bool(more) and time.time() > case.deadline - LIMIT + SPLIT + 60  # the last steps need time too
     if _go_on(case, more):
         return case
     if done is None or not_finished(case):
         _safety_finish(case, log)
     _copy_papers(case, paper_map or {})
     _fill_unchecked(case)
-    _use_held(case, log)
-    check_warnings(case, log)
-    make_plans(case, log)
+    _last_steps(case, log)
     case.status = "results"
     return case
 
