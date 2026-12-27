@@ -159,12 +159,6 @@ def _link(*urls):
     return next((u for u in urls if re.match(r"https?://", u or "")), "")
 
 
-def _office(scheme):
-    """The department's own page. Many of them do not open, so it is only the second link."""
-    link = _link(scheme.get("apply_link"))
-    return link if link != _link(scheme.get("myscheme_link"), scheme.get("apply_link")) else ""
-
-
 def show_results(case, write_in, log):
     rows = results(case)
     papers = list(dict.fromkeys(p["words"] for r in rows for p in r["papers"] if p.get("words") and p.get("mark") in ("have", "needed", "missing") and r["result"] in ("eligible", "fits_rules", "can_be_eligible")))
@@ -185,7 +179,7 @@ def show_results(case, write_in, log):
             "why": simple.get("why") or (" ".join(dict.fromkeys(passed))[:300] if fits else own), "next": simple.get("next") or "",
             "have": [named.get(p["words"], p["words"]) for p in r["papers"] if p.get("mark") == "have"],
             "need": [named.get(p["words"], p["words"]) for p in r["papers"] if p.get("mark") in ("needed", "missing")],
-            "steps": [s["text"] for s in r["steps"]], "link": _link(r["myscheme_link"], r["apply_link"]), "office": _office(r), "from": r["information_from"],
+            "steps": [s["text"] for s in r["steps"]], "link": _link(r["myscheme_link"], r["apply_link"]), "from": r["information_from"],
             "rules": [{"words": x["words"], "mark": x["mark"], "said": x["said"]} for x in r["rules"] if x["mark"] != "covered"],
             "web": {"status": r["web"].get("status") or "", "lines": [{"text": x["text"], "url": _link(x["url"])} for x in r["web"].get("lines") or []],
                     "confirm": [{"text": x["text"], "url": _link(x["url"])} for x in r["web"].get("confirm") or []]}})
@@ -209,7 +203,7 @@ def last_event(case, lang, papers, log):
         return {"type": "answer", "ask": a.get("ask") or "", "not_said": a.get("not_said") or "",
                 "lines": [{"text": x["text"], "name": SCHEMES.get(x.get("slug"), {}).get("name") or ""} for x in a.get("lines") or []],
                 "web": [{"text": x["text"], "name": x["scheme"], "url": _link(x["url"])} for x in a.get("web") or []],
-                "schemes": [{"name": s["name"], "state": s["state"] or "Central", "link": _link(s["myscheme_link"], s["apply_link"]), "office": _office(s), "from": s["information_from"]} for s in a.get("schemes") or []]}
+                "schemes": [{"name": s["name"], "state": s["state"] or "Central", "link": _link(s["myscheme_link"], s["apply_link"]), "from": s["information_from"]} for s in a.get("schemes") or []]}
     return {"type": "message", "status": case.status, "text": case.to_user, "tab": case.other_tab}
 
 
