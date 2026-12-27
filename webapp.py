@@ -198,6 +198,8 @@ def last_event(case, lang, papers, log):
             rows.append({"ask": said[at], "kind": d["type"] if d["type"] in ("number", "ticks") else "yes_no", "for": d.get("for") or [], **({"lines": said[at + 1:at + 1 + size]} if size else {})})
             at += 1 + size
         return {"type": "questions", "state": pack(case, {"lang": lang}), "questions": rows}
+    if case.status == "two_needs":
+        return {"type": "two_needs", "needs": case.needs}
     if case.status == "continue":
         return {"type": "continue", "state": pack(case, {"lang": lang})}
     if case.status == "results":

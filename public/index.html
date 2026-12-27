@@ -233,7 +233,7 @@ const T={en:{
  clock:(s,q)=>"Working: "+Math.floor(s/60)+" min "+s%60+" s"+(q?". This step needs a little longer":""),s_more:"Still working. Nothing is lost",
  wt:"Our agents are checking schemes for you",wt2:"Our agents are checking your answers",wait:"This takes 3 to 5 minutes. Please keep this page open.",
  qt:n=>n==1?"1 question to be sure":n+" questions to be sure",qsub:"Your answers decide which schemes fit.",see:"See my answer",yes:"Yes",no:"No",dont:"Don't know",
- done:(a,b)=>a+" of "+b+" answered",left:n=>"Please answer "+n+" more",for:"For: ",num:"Type a number",tickall:"Tick everything that is true",noneof:"None of these",
+ done:(a,b)=>a+" of "+b+" answered",left:n=>"Please answer "+n+" more",for:"For: ",num:"Type a number",tickall:"Tick everything that is true",noneof:"None of these",two1:"Please ask one question at a time.",two2:n=>`You asked for ${n} things:`,two3:"Keep one, and ask the other after you get your answer.",
  fit:n=>n==1?"Eligible for 1 scheme":"Eligible for "+n+" schemes",nofit:"No scheme is confirmed yet",none:"We found no scheme for this",
  fitsub:"The office makes the final decision.",nofitsub:"See what is still missing for each scheme.",nonesub:"Try writing your need in other words, or choose All types.",
  eligible:"Eligible",can_be_eligible:"Eligible after one step",not_confirmed:"Not sure yet",not_eligible:"Not eligible",
@@ -264,7 +264,7 @@ const T={en:{
  clock:(s,q)=>"काम चल रहा है: "+Math.floor(s/60)+" मिनट "+s%60+" सेकंड"+(q?"। इस काम में थोड़ा और समय लगेगा":""),s_more:"काम जारी है। कुछ भी खोया नहीं है",
  wt:"हमारे एजेंट आपके लिए योजनाएं जांच रहे हैं",wt2:"हमारे एजेंट आपके जवाब जांच रहे हैं",wait:"इसमें 3 से 5 मिनट लगते हैं। यह पेज खुला रखें।",
  qt:n=>"पक्का करने के लिए "+n+" सवाल",qsub:"आपके जवाब से तय होगा कि कौन सी योजना आपके लिए है।",see:"मेरा जवाब देखें",yes:"हां",no:"नहीं",dont:"पता नहीं",
- done:(a,b)=>b+" में से "+a+" जवाब दिए",left:n=>n+" सवाल और बाकी हैं",for:"योजना: ",num:"संख्या लिखें",tickall:"जो भी सच है, उस पर टिक करें",noneof:"इनमें से कोई नहीं",
+ done:(a,b)=>b+" में से "+a+" जवाब दिए",left:n=>n+" सवाल और बाकी हैं",for:"योजना: ",num:"संख्या लिखें",tickall:"जो भी सच है, उस पर टिक करें",noneof:"इनमें से कोई नहीं",two1:"कृपया एक बार में एक ही सवाल पूछें।",two2:n=>`आपने ${n} चीज़ें पूछी हैं:`,two3:"एक रखें, और जवाब मिलने के बाद दूसरा पूछें।",
  fit:n=>n+(n==1?" योजना के लिए पात्र":" योजनाओं के लिए पात्र"),nofit:"अभी कोई योजना पक्की नहीं है",none:"इसके लिए कोई योजना नहीं मिली",
  fitsub:"आखिरी फैसला सरकारी दफ्तर करता है।",nofitsub:"देखें कि हर योजना में क्या बाकी है।",nonesub:"अपनी ज़रूरत दूसरे शब्दों में लिखें, या \"सभी\" चुनें।",
  eligible:"पात्र",can_be_eligible:"एक काम के बाद पात्र",not_confirmed:"अभी पक्का नहीं",not_eligible:"पात्र नहीं",
@@ -395,6 +395,7 @@ async function send(body,back){
  busy=0;
  if(!end)end={type:"error",key:"broken"};
  if(end.type==="error")return fail(end.key,back);
+ if(end.type==="two_needs"){show("home");$("err").style.color="";$("err").replaceChildren(el("b",{},t("two1"))," ",t("two2",end.needs.length),el("ol",{style:"margin:8px 0;padding-left:24px"},...end.needs.map(x=>el("li",{},x))),t("two3"));$("msg").focus();return}
  last=end;shown=0;all=false;
  if(end.type==="questions"){answers=[];missed=false;show("questions")}else show("answer")
 }

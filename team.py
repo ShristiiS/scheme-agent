@@ -2,7 +2,7 @@
 import json, queue, re, threading, time
 from concurrent.futures import ThreadPoolExecutor
 import agents
-from agents import apply_answers, double_check, number_facts, number_scheme, result_of, rule_agent, run_agent
+from agents import _plain, apply_answers, double_check, number_facts, number_scheme, result_of, rule_agent, run_agent
 from cards import find_warnings
 from planner import answer_question, plan
 from profile import check_questions, detail_answers, join_questions, match_papers, pick_questions, read_profile, split_ticks, tick_question
@@ -177,16 +177,24 @@ def _profile_text(case):
 # ---------------------------------------------------------------- Front Desk
 FRONT_REPORT = {"name": "report", "description": "Say what should happen with this question.", "input_schema": {
     "type": "object", "properties": {
-        "action": {"type": "string", "enum": ["pass", "wrong_tab", "unclear", "reply"]},
+        "action": {"type": "string", "enum": ["pass", "wrong_tab", "unclear", "reply", "two_needs"]},
         "kind": {"type": "string", "enum": ["find", "about", "stuck", "choose", "date"], "description": "for pass: what the user wants. find when you are not sure"},
         "part": {"type": "string", "description": "the user's exact words for the part to do, empty when everything should be done"},
         "other_tab": {"type": "string", "enum": [""] + ALL_TABS, "description": "the right tab, or the tab for the part we leave out. Otherwise empty"},
+        "needs": {"type": "array", "items": {"type": "string"}, "description": "for two_needs: each need, copied from the user's message. Otherwise empty"},
         "to_user": {"type": "string", "description": "what to tell the user. Empty when nothing needs saying"}},
-    "required": ["action", "kind", "part", "other_tab", "to_user"]}}
+    "required": ["action", "kind", "part", "other_tab", "needs", "to_user"]}}
 
 
 def front_desk(case, log=print):
     def check(r):
+        if r["action"] == "two_needs":
+            needs = [_plain(x) for x in r.get("needs") or []]
+            if len(needs) < 2 or not all(needs) or any(x not in _plain(case.message) for x in needs):
+                return ["Copy each separate need from the user's own words. If there is only one, choose pass"]
+            if any(a in b for n, a in enumerate(needs) for m, b in enumerate(needs) if n != m):
+                return ["These needs are not separate. Choose pass"]
+            return []
         if r["action"] == "wrong_tab" and case.tab == "General":
             return ["The General tab is open, so no scheme question is in the wrong tab"]
         if r["action"] == "wrong_tab" and r["other_tab"] in ("", "General", case.tab):
@@ -781,7 +789,10 @@ def start(message, tab="General", details="", papers=(), log=print, more=False, 
     first = _try(lambda: front_desk(case, log), log) or {"action": "pass", "part": "", "other_tab": "", "to_user": ""}
     if first.get("action") == "pass" and not first.get("part"):
         first = {**first, "to_user": "", "other_tab": ""}  # nothing was left out, so there is nothing to tell
+    if first.get("action") == "two_needs" and menu:  # in the other menus a question may name two schemes
+        first = {**first, "action": "pass", "part": "", "to_user": "", "other_tab": ""}
     case.to_user, case.other_tab = first.get("to_user") or "", first.get("other_tab") or ""
+    case.needs = [x.strip() for x in first.get("needs") or []] if first.get("action") == "two_needs" else []
     if first.get("action") != "pass":
         case.status = first["action"]
         return case
