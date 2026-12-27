@@ -2,7 +2,8 @@
 import hashlib, json, os, re, sys, threading, time, urllib.error, urllib.request
 from schemes import read_scheme
 
-sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = os.path.dirname(os.path.abspath(__file__))
 API = "https://api.anthropic.com/v1/messages"
 MODEL = "claude-haiku-5-5"

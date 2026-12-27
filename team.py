@@ -582,6 +582,8 @@ def check_warnings(case, log=print):
 def make_plans(case, log=print):
     """The Planner writes the steps for the schemes that fit. Best three only."""
     slugs = [s for s in sorted(case.shortlist, key=lambda s: ORDER.index(case.result(s))) if case.result(s) in GOOD and s not in case.plans][:3]
+    if slugs:
+        log("  [Planner agent] starts")
 
     def one(slug):
         lines = []

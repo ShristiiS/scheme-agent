@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scheme agent</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B8043'/%3E%3Cpath d='M9 17l5 5 10-12' fill='none' stroke='white' stroke-width='4'/%3E%3C/svg%3E">
+<meta name="description" content="Tell us your situation. Our agents check every rule and tell you which government help you can get.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&family=Anek+Devanagari:wght@400..800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#17211B;--mut:#55615A;--line:#D9E0DC;--edge:#BFC9C3;--go:#0B8043;--dark:#096A37;--pale:#F1F7F3;--sun:#FFC53D}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);font:400 18px/1.45 'Anek Latin','Anek Devanagari',system-ui,sans-serif}
+p,h1,h2,h3{margin:0}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid #E09B00;outline-offset:2px}
+svg.i{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.25em;flex:none}
+.in{max-width:1200px;margin:0 auto;padding:0 32px}
+header{border-bottom:1px solid var(--line)}
+header .in{display:flex;align-items:center;gap:6px;min-height:68px;flex-wrap:wrap}
+.logo{font-size:23px;font-weight:750;font-stretch:108%;margin-right:22px;padding:6px 0}
+nav{display:flex;flex-wrap:wrap}
+nav button{padding:10px 13px;border-radius:9px}
+nav button:hover{background:var(--pale)}
+nav [aria-pressed=true]{color:var(--go);font-weight:700}
+.lang{margin-left:auto;display:flex;border:1px solid var(--edge);border-radius:10px;overflow:hidden}
+.lang button{padding:8px 15px}
+.lang [aria-pressed=true]{background:var(--ink);color:#fff}
+main{padding:38px 0 60px;min-height:70vh}
+h1{font-size:clamp(33px,4.4vw,52px);font-weight:750;font-stretch:108%;letter-spacing:-.02em;line-height:1.08;text-wrap:balance}
+h2{font-size:23px;font-weight:700;line-height:1.25}
+.mut{color:var(--mut)}
+.lead{font-size:21px;margin-top:12px;max-width:46em}
+.go{background:var(--go);color:#fff;font-weight:700;border-radius:12px;padding:15px 28px;font-size:20px}
+.go:hover{background:var(--dark)}
+.plain{border:1.5px solid var(--edge);border-radius:12px;padding:12px 20px;font-weight:600}
+.plain:hover{border-color:var(--go)}
+.types{display:grid;grid-template-columns:repeat(11,1fr);gap:9px;margin-top:14px}
+.types button{border:1.5px solid var(--line);border-radius:14px;padding:13px 4px 11px;font-size:15.5px;line-height:1.15;display:flex;flex-direction:column;align-items:center;gap:8px;min-height:98px}
+.types svg{width:32px;height:32px;stroke-width:1.7;color:var(--go)}
+.types button:hover{border-color:var(--go);background:var(--pale)}
+.types [aria-pressed=true]{background:var(--go);border-color:var(--go);color:#fff;font-weight:700}
+.types [aria-pressed=true] svg{color:#fff}
+.two{display:grid;grid-template-columns:1.1fr 1fr;gap:44px;margin-top:32px;align-items:start}
+.two.one{grid-template-columns:minmax(0,760px)}
+.box{border:2px solid var(--go);border-radius:16px;padding:16px;margin-top:14px}
+.box:focus-within{box-shadow:0 0 0 4px #D5EDDF}
+textarea{width:100%;border:0;outline:0;resize:vertical;min-height:190px;font-size:22px;line-height:1.4;background:transparent;padding:4px}
+textarea::placeholder{color:#6C7871}
+.boxrow{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.mic{background:var(--sun);color:#3D2A00;font-weight:700;border-radius:12px;padding:13px 21px}
+.mic.on{background:#B3261E;color:#fff}
+.err{color:#B3261E;font-weight:600;min-height:1.5em;margin-top:8px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 28px}
+.fields label{font-size:16px;color:var(--mut)}
+.fields input,.fields select{display:block;width:100%;height:48px;border:1px solid var(--edge);border-radius:10px;padding:0 12px;background:#fff;font-size:18px;color:var(--ink);margin-top:3px}
+.papers{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;margin-top:8px}
+.papers label{display:flex;gap:11px;align-items:center;padding:8px 0;cursor:pointer}
+.papers input{width:23px;height:23px;accent-color:var(--go);margin:0;flex:none}
+.team{display:grid;grid-template-columns:repeat(6,1fr);margin:38px 0 34px}
+.ag{text-align:center;position:relative;padding:0 8px;line-height:1.25}
+.ag .c{display:grid;place-items:center;width:76px;height:76px;border-radius:50%;margin:0 auto 11px;background:#E9EEEB;color:var(--mut);position:relative;z-index:1}
+.ag .c svg{width:34px;height:34px;stroke-width:1.7}
+.ag:not(:last-child)::after{content:"";position:absolute;top:37px;left:50%;width:100%;height:3px;background:var(--line)}
+.ag b{display:block}
+.ag span{font-size:16px;color:var(--mut)}
+.ag.done .c{background:var(--go);color:#fff}
+.ag.done::after{background:var(--go)!important}
+.ag.now .c{background:var(--sun);color:#3D2A00;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.1)}}
+.feed{list-style:none;margin:0;padding:0;max-width:860px}
+.feed li{display:grid;grid-template-columns:64px 1fr;gap:14px;padding:11px 0;border-top:1px solid var(--line)}
+.feed li:first-child{font-weight:650}
+.q{display:grid;grid-template-columns:36px 1fr auto;gap:16px;align-items:center;padding:20px 0;border-top:1px solid var(--line)}
+.q .n{font-size:22px;font-weight:700;color:var(--go)}
+.q h3{font-size:21px;font-weight:600;line-height:1.3}
+.q small{font-size:16px;color:var(--mut)}
+.ans{display:flex;gap:8px}
+.ans button{border:1.5px solid var(--edge);border-radius:10px;padding:12px 21px;white-space:nowrap}
+.ans button:hover{border-color:var(--go)}
+.ans [aria-pressed=true]{background:var(--go);border-color:var(--go);color:#fff;font-weight:700}
+.ans input{width:190px;height:50px;border:1.5px solid var(--edge);border-radius:10px;padding:0 12px}
+.end{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:22px}
+.res{display:grid;grid-template-columns:350px 1fr;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-top:28px}
+.list{border-right:1px solid var(--line);background:#FBFCFB}
+.list button{display:block;width:100%;text-align:left;padding:17px 20px;border-bottom:1px solid var(--line);line-height:1.3}
+.list button:hover{background:var(--pale)}
+.list [aria-pressed=true]{background:#E1F2E8;box-shadow:inset 5px 0 var(--go)}
+.list b{display:block;margin-top:7px;font-weight:650}
+.tag{display:inline-block;border-radius:7px;padding:3px 11px;font-weight:700;font-size:16px}
+.eligible{background:var(--go);color:#fff}.can_be_eligible{background:#CFE9DA;color:#0A4F2B}.not_confirmed{background:#FFE7A8;color:#5C4200}.not_eligible{background:#E1E6E3;color:var(--ink)}
+.one-res{padding:30px 40px 38px;min-width:0;overflow-wrap:anywhere}
+.one-res h2{font-size:30px;line-height:1.16;margin:12px 0 2px}
+.one-res h3{font-size:21px;font-weight:700;margin:26px 0 5px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}
+.gives{font-size:21px}
+.plist{list-style:none;margin:0;padding:0}
+.plist li{display:flex;gap:9px;padding:3px 0}
+.steps{list-style:none;margin:8px 0 0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:13px;padding:8px 0}
+.steps li::before{content:counter(s);width:34px;height:34px;border-radius:50%;background:var(--go);color:#fff;font-weight:700;display:grid;place-items:center;font-size:17px}
+.web{background:var(--pale);border-radius:14px;padding:20px 22px;margin-top:26px}
+.web h3{margin:0 0 6px}.web ul{margin:8px 0 0;padding-left:21px}.web p+p{margin-top:14px}
+details{margin-top:28px;border-top:1px solid var(--line);padding-top:16px}
+summary{cursor:pointer;font-weight:650}
+.rule{padding:12px 0;border-bottom:1px solid var(--line);font-size:17px}
+.a{display:inline-block;text-decoration:none;margin-top:24px}
+a{color:var(--dark)}
+a.go{color:#fff}
+.lines{max-width:820px;margin-top:24px}
+.lines>div{padding:14px 0;border-top:1px solid var(--line);font-size:20px}
+.lines small{display:block;font-size:16px;color:var(--mut)}
+footer{background:var(--pale);padding:22px 0;font-size:16px;color:var(--mut)}
+@media(max-width:1000px){.types{grid-template-columns:repeat(6,1fr)}.two,.two.one{display:flex;flex-direction:column;gap:0;align-items:stretch}.two>div:first-child{display:contents}#side{order:1;margin-top:32px}#err,#ask,#never{order:2}.res{grid-template-columns:1fr}.list{border-right:0}.q{grid-template-columns:30px 1fr}.ans{grid-column:2}}
+@media(max-width:640px){.in{padding:0 18px}nav{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap;margin:0 -10px}nav button{white-space:nowrap;padding:8px 10px}.types{grid-template-columns:repeat(3,1fr)}main{padding:24px 0 44px}
+.papers,.cols{grid-template-columns:1fr}.go{width:100%;text-align:center}.team{grid-template-columns:1fr;gap:12px;margin:24px 0}.ag{display:grid;grid-template-columns:52px 1fr;column-gap:14px;text-align:left;align-items:center}.ag .c{width:52px;height:52px;margin:0;grid-row:1/3}.ag .c svg{width:25px;height:25px}.ag b{align-self:end}.ag span{align-self:start;grid-column:2}.ag:not(:last-child)::after{display:none}
+.q{grid-template-columns:1fr;gap:10px}.q .n{display:none}.ans{grid-column:1}.ans button{flex:1;padding:12px 6px}.one-res{padding:24px 18px 28px}.boxrow{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+@media print{header nav,.lang,.noprint,.list{display:none!important}.res{display:block;border:0}.one-res{padding:0;break-after:page}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-layout-grid" viewBox="0 0 24 24"> <path d="M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /> <path d="M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /> <path d="M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /> <path d="M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /></symbol>
+<symbol id="i-school" viewBox="0 0 24 24"> <path d="M22 9l-10 -4l-10 4l10 4l10 -4v6" /> <path d="M6 10.6v5.4a6 3 0 0 0 12 0v-5.4" /></symbol>
+<symbol id="i-heart-handshake" viewBox="0 0 24 24"> <path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572" /> <path d="M12 6l-3.293 3.293a1 1 0 0 0 0 1.414l.543 .543c.69 .69 1.81 .69 2.5 0l1 -1a3.182 3.182 0 0 1 4.5 0l2.25 2.25" /> <path d="M12.5 15.5l2 2" /> <path d="M15 13l2 2" /></symbol>
+<symbol id="i-plant-2" viewBox="0 0 24 24"> <path d="M2 9a10 10 0 1 0 20 0" /> <path d="M12 19a10 10 0 0 1 10 -10" /> <path d="M2 9a10 10 0 0 1 10 10" /> <path d="M12 4a9.7 9.7 0 0 1 2.99 7.5" /> <path d="M9.01 11.5a9.7 9.7 0 0 1 2.99 -7.5" /></symbol>
+<symbol id="i-building-store" viewBox="0 0 24 24"> <path d="M3 21l18 0" /> <path d="M3 7v1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1h-18l2 -4h14l2 4" /> <path d="M5 21l0 -10.15" /> <path d="M19 21l0 -10.15" /> <path d="M9 21v-4a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v4" /></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"> <path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" /> <path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2" /> <path d="M16 3.13a4 4 0 0 1 0 7.75" /> <path d="M21 21v-2a4 4 0 0 0 -3 -3.85" /></symbol>
+<symbol id="i-tools" viewBox="0 0 24 24"> <path d="M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4" /> <path d="M14.5 5.5l4 4" /> <path d="M12 8l-5 -5l-4 4l5 5" /> <path d="M7 8l-1.5 1.5" /> <path d="M16 12l5 5l-4 4l-5 -5" /> <path d="M16 17l-1.5 1.5" /></symbol>
+<symbol id="i-heartbeat" viewBox="0 0 24 24"> <path d="M19.5 13.572l-7.5 7.428l-2.896 -2.868m-6.117 -8.104a5 5 0 0 1 9.013 -3.022a5 5 0 1 1 7.5 6.572" /> <path d="M3 13h2l2 3l2 -6l1 3h3" /></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"> <path d="M5 12l-2 0l9 -9l9 9l-2 0" /> <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7" /> <path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6" /></symbol>
+<symbol id="i-building-bank" viewBox="0 0 24 24"> <path d="M3 21l18 0" /> <path d="M3 10l18 0" /> <path d="M5 6l7 -3l7 3" /> <path d="M4 10l0 11" /> <path d="M20 10l0 11" /> <path d="M8 14l0 3" /> <path d="M12 14l0 3" /> <path d="M16 14l0 3" /></symbol>
+<symbol id="i-ball-football" viewBox="0 0 24 24"> <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /> <path d="M12 7l4.76 3.45l-1.76 5.55h-6l-1.76 -5.55l4.76 -3.45" /> <path d="M12 7v-4m3 13l2.5 3m-.74 -8.55l3.74 -1.45m-11.44 7.05l-2.56 2.95m.74 -8.55l-3.74 -1.45" /></symbol>
+<symbol id="i-microphone" viewBox="0 0 24 24"> <path d="M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5" /> <path d="M5 10a7 7 0 0 0 14 0" /> <path d="M8 21l8 0" /> <path d="M12 17l0 4" /></symbol>
+<symbol id="i-user-star" viewBox="0 0 24 24"> <path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0" /> <path d="M6 21v-2a4 4 0 0 1 4 -4h.5" /> <path d="M17.8 20.817l-2.172 1.138a.392 .392 0 0 1 -.568 -.41l.415 -2.411l-1.757 -1.707a.389 .389 0 0 1 .217 -.665l2.428 -.352l1.086 -2.193a.392 .392 0 0 1 .702 0l1.086 2.193l2.428 .352a.39 .39 0 0 1 .217 .665l-1.757 1.707l.414 2.41a.39 .39 0 0 1 -.567 .411l-2.172 -1.138" /></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"> <path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /> <path d="M21 21l-6 -6" /></symbol>
+<symbol id="i-list-check" viewBox="0 0 24 24"> <path d="M3.5 5.5l1.5 1.5l2.5 -2.5" /> <path d="M3.5 11.5l1.5 1.5l2.5 -2.5" /> <path d="M3.5 17.5l1.5 1.5l2.5 -2.5" /> <path d="M11 6l9 0" /> <path d="M11 12l9 0" /> <path d="M11 18l9 0" /></symbol>
+<symbol id="i-world-search" viewBox="0 0 24 24"> <path d="M21 12a9 9 0 1 0 -9 9" /> <path d="M3.6 9h16.8" /> <path d="M3.6 15h7.9" /> <path d="M11.5 3a17 17 0 0 0 0 18" /> <path d="M12.5 3a16.984 16.984 0 0 1 2.574 8.62" /> <path d="M15 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" /> <path d="M20.2 20.2l1.8 1.8" /></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"> <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /> <path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6" /></symbol>
+<symbol id="i-map-2" viewBox="0 0 24 24"> <path d="M12 18.5l-3 -1.5l-6 3v-13l6 -3l6 3l6 -3v7.5" /> <path d="M9 4v13" /> <path d="M15 7v5.5" /> <path d="M21.121 20.121a3 3 0 1 0 -4.242 0c.418 .419 1.125 1.045 2.121 1.879c1.051 -.89 1.759 -1.516 2.121 -1.879" /> <path d="M19 18v.01" /></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"> <path d="M5 12l5 5l10 -10" /></symbol>
+<symbol id="i-file-plus" viewBox="0 0 24 24"> <path d="M14 3v4a1 1 0 0 0 1 1h4" /> <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" /> <path d="M12 11l0 6" /> <path d="M9 14l6 0" /></symbol>
+<symbol id="i-external-link" viewBox="0 0 24 24"> <path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6" /> <path d="M11 13l9 -9" /> <path d="M15 4h5v5" /></symbol>
+<symbol id="i-printer" viewBox="0 0 24 24"> <path d="M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2" /> <path d="M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4" /> <path d="M7 15a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2l0 -4" /></symbol>
+<symbol id="i-arrow-left" viewBox="0 0 24 24"> <path d="M5 12l14 0" /> <path d="M5 12l6 6" /> <path d="M5 12l6 -6" /></symbol>
+</svg>
+<header><div class="in">
+<button class="logo" id="logo">Scheme agent</button>
+<nav id="nav" aria-label="Menu"></nav>
+<div class="lang" role="group" aria-label="Language"><button data-lang="en">English</button><button data-lang="hi">हिन्दी</button></div>
+</div></header>
+<main><div class="in">
+
+<section id="home">
+<h1 id="title"></h1>
+<p class="lead mut" id="sub"></p>
+<div id="typebox"><h2 style="margin-top:28px" data-t="q1"></h2><div class="types" id="types"></div></div>
+<div class="two" id="two">
+<div>
+<h2 id="q2"></h2>
+<div class="box"><textarea id="msg" maxlength="1200" aria-labelledby="q2" aria-describedby="err"></textarea>
+<div class="boxrow"><button class="mic" id="mic" hidden><svg class="i"><use href="#i-microphone"/></svg> <span id="mict"></span></button><button class="plain" id="eg" data-t="eg"></button></div></div>
+<p class="err" id="err" aria-live="polite"></p>
+<button class="go" id="ask" style="width:100%"></button>
+<p class="mut" id="never" style="margin-top:14px" data-t="never"></p>
+</div>
+<div id="side">
+<h2 data-t="q3"></h2>
+<div class="fields">
+<label><span data-t="who"></span><select id="who"></select></label>
+<label><span data-t="state"></span><select id="state"></select></label>
+<label><span data-t="age"></span><input id="age" inputmode="numeric" maxlength="3"></label>
+<label><span data-t="gender"></span><select id="gender"></select></label>
+<label><span data-t="income"></span><input id="income" inputmode="numeric" maxlength="12" placeholder="₹"></label>
+<label><span data-t="caste"></span><select id="caste"></select></label>
+<label style="grid-column:1/-1"><span data-t="work"></span><input id="work" maxlength="60"></label>
+</div>
+<h2 data-t="tick"></h2>
+<div class="papers" id="papers"></div>
+</div>
+</div>
+</section>
+
+<section id="working" hidden>
+<h1 id="wt" tabindex="-1"></h1>
+<p class="lead mut" data-t="wait"></p>
+<div class="team" id="team"></div>
+<ul class="feed" id="feed"></ul>
+</section>
+
+<section id="questions" hidden>
+<h1 id="qt" tabindex="-1"></h1>
+<p class="lead mut" data-t="qsub"></p>
+<div id="qs" style="margin-top:26px"></div>
+<div class="end"><p id="qc" aria-live="polite" style="font-weight:600"></p><button class="go" id="qgo" data-t="see"></button></div>
+</section>
+
+<section id="answer" hidden>
+<h1 id="at" tabindex="-1"></h1>
+<p class="lead mut" id="as"></p>
+<div id="ab"></div>
+<div class="end noprint"><button class="plain" id="new"><svg class="i"><use href="#i-arrow-left"/></svg> <span data-t="again"></span></button><button class="plain" id="print"><svg class="i"><use href="#i-printer"/></svg> <span data-t="print"></span></button></div>
+</section>
+
+</div></main>
+<footer><div class="in"><p data-t="foot"></p><p style="margin-top:4px">Scheme data: SmartDuke Technologies, <a href="https://schemefit.com" rel="noopener" target="_blank">schemefit.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a>)</p></div></footer>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), STATES={"Andaman and Nicobar Islands":"अंडमान और निकोबार","Andhra Pradesh":"आंध्र प्रदेश","Arunachal Pradesh":"अरुणाचल प्रदेश","Assam":"असम","Bihar":"बिहार","Chandigarh":"चंडीगढ़","Chhattisgarh":"छत्तीसगढ़","Dadra & Nagar Haveli and Daman & Diu":"दादरा नगर हवेली, दमन दीव","Delhi":"दिल्ली","Goa":"गोवा","Gujarat":"गुजरात","Haryana":"हरियाणा","Himachal Pradesh":"हिमाचल प्रदेश","Jammu and Kashmir":"जम्मू और कश्मीर","Jharkhand":"झारखंड","Karnataka":"कर्नाटक","Kerala":"केरल","Ladakh":"लद्दाख","Lakshadweep":"लक्षद्वीप","Madhya Pradesh":"मध्य प्रदेश","Maharashtra":"महाराष्ट्र","Manipur":"मणिपुर","Meghalaya":"मेघालय","Mizoram":"मिज़ोरम","Nagaland":"नागालैंड","Odisha":"ओडिशा","Puducherry":"पुडुचेरी","Punjab":"पंजाब","Rajasthan":"राजस्थान","Sikkim":"सिक्किम","Tamil Nadu":"तमिलनाडु","Telangana":"तेलंगाना","Tripura":"त्रिपुरा","Uttar Pradesh":"उत्तर प्रदेश","Uttarakhand":"उत्तराखंड","West Bengal":"पश्चिम बंगाल"};
+const T={en:{
+ find:"Find schemes",about:"About a scheme",stuck:"Form rejected",choose:"Which one?",date:"Last date",
+ title_find:"Find the government help you can get",sub_find:"Tell us your situation. Our agents check every rule and tell you what to do next.",
+ title_about:"Ask about a scheme",sub_about:"Write the scheme's name and what you want to know.",
+ title_stuck:"Your form was rejected or is stuck?",sub_stuck:"Write the scheme's name, your state and the reason you were given.",
+ title_choose:"Which scheme should you take?",sub_choose:"Write the names of the schemes. We'll tell you what each one gives, and if you can take both.",
+ title_date:"Is it open? What is the last date?",sub_date:"Write the scheme's full name. We search official government websites.",
+ q1:"1. What kind of help do you need?",q2_find:"2. Tell us your situation",q2_other:"Write your question",q3:"3. Details of the person who needs help",
+ ph_find:"Who needs help? What work do you do? What do you need?",ph_other:"Write here",
+ eg:"Show an example",ask_find:"Find my schemes",ask_other:"Get my answer",speak:"Speak",stop:"Stop",never:"Never type your Aadhaar, PAN, bank or phone number.",
+ who:"Help is for",state:"State",age:"Age",gender:"Gender",income:"Family income in a year",caste:"Caste category",work:"Your work",pick:"Choose",tick:"Tick the papers they have",
+ wt:"Our agents are checking schemes for you",wt2:"Our agents are checking your answers",wait:"This takes 3 to 5 minutes. Please keep this page open.",
+ qt:n=>n==1?"1 question to be sure":n+" questions to be sure",qsub:"Your answers decide which schemes fit.",see:"See my answer",yes:"Yes",no:"No",dont:"Don't know",
+ done:(a,b)=>a+" of "+b+" answered",left:n=>"Please answer "+n+" more",for:"For: ",num:"Type a number",
+ fit:n=>n==1?"Eligible for 1 scheme":"Eligible for "+n+" schemes",nofit:"No scheme is confirmed yet",none:"We found no scheme for this",
+ fitsub:"The office makes the final decision.",nofitsub:"See what is still missing for each scheme.",nonesub:"Try writing your need in other words, or choose All types.",
+ eligible:"Eligible",can_be_eligible:"Eligible after one step",not_confirmed:"Not sure yet",not_eligible:"Not eligible",
+ what:"What you get",gives_other:"What this scheme gives",why:"Why you are eligible",why_can_be_eligible:"What is missing",why_not_confirmed:"Why we are not sure",why_not_eligible:"Why not",
+ have:"Papers you have",need:"Papers also needed",todo:"What to do now",official:"Open the official page",also:"You may also use this. It is not exactly what you asked for.",
+ web:"We also checked the official website",web_found:"Our file had only short rules. The official page also says:",web_nothing:"A rule may be missing in our file. We found nothing more, so please confirm on the official page.",confirm:"Please confirm on the official page",
+ rules:"See every rule we checked",you:"You: ",m_pass:"Met",m_fail:"Not met",m_unknown:"Not known",m_fixable:"Can be done",from:d=>"Information from "+d+". Check it's still open.",
+ again:"Ask something else",print:"Print or save as PDF",foot:"This is not a government website. Your answers are not saved. The agents can make mistakes, so check the official page before you apply.",
+ ans:"Here is your answer",askmore:"We need one more thing from you",notsaid:"Please confirm with the office",source:"Official page",reply:"A message for you",wrong_tab:"This fits another type",goto:t=>"Continue with "+t,
+ a_manager:"Manager",a_finder:"Finder",a_rule:"Rule agent",a_web:"Web agent",a_skeptic:"Skeptic",a_planner:"Planner",
+ d_manager:"decides who works next",d_finder:"searches 4,693 schemes",d_rule:"reads every rule",d_web:"checks official websites when needed",d_skeptic:"looks for mistakes",d_planner:"writes your steps",
+ s_start:"The Manager is reading your question",s_answers:"The Manager is using your answers",s_profile:"Understanding who needs the help",s_search:"The Finder is searching for schemes",s_again:"The Finder is searching again, for better schemes",s_words:x=>"Searching: "+x,
+ s_rule:x=>"The Rule agent is reading every rule of "+x+(x==1?" scheme":" schemes"),s_skeptic:x=>"The Skeptic is checking "+x+(x==1?" scheme":" schemes")+" again, to find mistakes",s_read:x=>"Checked: "+x,
+ s_questions:"Choosing at most 5 questions for you",s_better:"The Skeptic made a question clearer",s_web:"A rule may be missing. The Web agent is searching official websites",s_web_rule:x=>"Found on the official website: "+x,s_plan:"The Planner is writing your steps",
+ e_empty:"Please write what help you need.",e_long:"Please write a shorter message.",e_private:"Please remove the Aadhaar, PAN, bank or phone number.",e_busy:"Too many questions from this place. Please try again after one hour.",e_expired:"This page is too old. Please ask again.",e_broken:"Something went wrong. Please try again.",e_net:"The internet connection stopped. Please try again."
+},hi:{
+ find:"योजना खोजें",about:"योजना के बारे में",stuck:"फॉर्म रद्द हुआ",choose:"कौन सी चुनें?",date:"आखिरी तारीख",
+ title_find:"जानिए, आपको कौन सी सरकारी मदद मिल सकती है",sub_find:"अपनी स्थिति बताएं। हमारे एजेंट हर नियम जांचकर बताएंगे कि आगे क्या करना है।",
+ title_about:"किसी योजना के बारे में पूछें",sub_about:"योजना का नाम लिखें और बताएं कि क्या जानना है।",
+ title_stuck:"फॉर्म रद्द हो गया या अटक गया?",sub_stuck:"योजना का नाम, अपना राज्य और बताया गया कारण लिखें।",
+ title_choose:"कौन सी योजना लें?",sub_choose:"योजनाओं के नाम लिखें। हम बताएंगे कि किसमें क्या मिलता है और क्या दोनों ले सकते हैं।",
+ title_date:"क्या योजना खुली है? आखिरी तारीख क्या है?",sub_date:"योजना का पूरा नाम लिखें। हम सरकारी वेबसाइटों पर खोजते हैं।",
+ q1:"1. आपको किस तरह की मदद चाहिए?",q2_find:"2. अपनी स्थिति बताएं",q2_other:"अपना सवाल लिखें",q3:"3. जिसे मदद चाहिए, उसकी जानकारी",
+ ph_find:"मदद किसे चाहिए? आप क्या काम करते हैं? क्या चाहिए?",ph_other:"यहां लिखें",
+ eg:"उदाहरण दिखाएं",ask_find:"मेरी योजनाएं खोजें",ask_other:"मेरा जवाब दें",speak:"बोलें",stop:"रोकें",never:"अपना आधार, पैन, बैंक या फोन नंबर कभी न लिखें।",
+ who:"मदद किसके लिए",state:"राज्य",age:"उम्र",gender:"लिंग",income:"परिवार की सालाना आय",caste:"जाति वर्ग",work:"आपका काम",pick:"चुनें",tick:"उनके पास जो कागज़ हैं, टिक करें",
+ wt:"हमारे एजेंट आपके लिए योजनाएं जांच रहे हैं",wt2:"हमारे एजेंट आपके जवाब जांच रहे हैं",wait:"इसमें 3 से 5 मिनट लगते हैं। यह पेज खुला रखें।",
+ qt:n=>"पक्का करने के लिए "+n+" सवाल",qsub:"आपके जवाब से तय होगा कि कौन सी योजना आपके लिए है।",see:"मेरा जवाब देखें",yes:"हां",no:"नहीं",dont:"पता नहीं",
+ done:(a,b)=>b+" में से "+a+" जवाब दिए",left:n=>n+" सवाल और बाकी हैं",for:"योजना: ",num:"संख्या लिखें",
+ fit:n=>n+(n==1?" योजना के लिए पात्र":" योजनाओं के लिए पात्र"),nofit:"अभी कोई योजना पक्की नहीं है",none:"इसके लिए कोई योजना नहीं मिली",
+ fitsub:"आखिरी फैसला सरकारी दफ्तर करता है।",nofitsub:"देखें कि हर योजना में क्या बाकी है।",nonesub:"अपनी ज़रूरत दूसरे शब्दों में लिखें, या \"सभी\" चुनें।",
+ eligible:"पात्र",can_be_eligible:"एक काम के बाद पात्र",not_confirmed:"अभी पक्का नहीं",not_eligible:"पात्र नहीं",
+ what:"क्या मिलेगा",gives_other:"इस योजना में क्या मिलता है",why:"आप क्यों पात्र हैं",why_can_be_eligible:"क्या बाकी है",why_not_confirmed:"पक्का क्यों नहीं",why_not_eligible:"क्यों नहीं",
+ have:"आपके पास ये कागज़ हैं",need:"ये कागज़ भी चाहिए",todo:"अब क्या करें",official:"सरकारी पेज खोलें",also:"यह भी ले सकते हैं। यह बिल्कुल वही नहीं है जो आपने मांगा।",
+ web:"हमने सरकारी वेबसाइट भी देखी",web_found:"हमारी फाइल में नियम छोटे थे। सरकारी पेज पर यह भी लिखा है:",web_nothing:"हो सकता है कोई नियम छूटा हो। हमें और कुछ नहीं मिला, इसलिए सरकारी पेज पर पक्का कर लें।",confirm:"सरकारी पेज पर पक्का कर लें",
+ rules:"जांचे गए सभी नियम देखें",you:"आप: ",m_pass:"पूरा",m_fail:"पूरा नहीं",m_unknown:"पता नहीं",m_fixable:"हो सकता है",from:d=>"जानकारी "+d.replace("July","जुलाई")+" की है। देख लें कि योजना अभी खुली है।",
+ again:"कुछ और पूछें",print:"प्रिंट करें या PDF बनाएं",foot:"यह सरकारी वेबसाइट नहीं है। आपके जवाब सेव नहीं होते। एजेंट से गलती हो सकती है, इसलिए आवेदन से पहले सरकारी पेज देख लें।",
+ ans:"आपका जवाब",askmore:"हमें आपसे एक बात और जाननी है",notsaid:"दफ्तर से पक्का कर लें",source:"सरकारी पेज",reply:"आपके लिए संदेश",wrong_tab:"यह दूसरे प्रकार में आता है",goto:t=>t+" में आगे बढ़ें",
+ a_manager:"मैनेजर",a_finder:"खोजने वाला",a_rule:"नियम जांचने वाला",a_web:"वेब एजेंट",a_skeptic:"दोबारा जांचने वाला",a_planner:"योजना बनाने वाला",
+ d_manager:"तय करता है, आगे कौन",d_finder:"4,693 योजनाओं में खोजता है",d_rule:"हर नियम पढ़ता है",d_web:"ज़रूरत पर सरकारी वेबसाइट देखता है",d_skeptic:"गलती ढूंढता है",d_planner:"आपके कदम लिखता है",
+ s_start:"मैनेजर आपका सवाल पढ़ रहा है",s_answers:"मैनेजर आपके जवाब देख रहा है",s_profile:"समझ रहे हैं कि मदद किसे चाहिए",s_search:"योजनाएं खोजी जा रही हैं",s_again:"और अच्छी योजनाएं खोजी जा रही हैं",s_words:x=>"खोज: "+x,
+ s_rule:x=>x+" योजनाओं का हर नियम पढ़ा जा रहा है",s_skeptic:x=>x+" योजनाओं की दोबारा जांच हो रही है",s_read:x=>"जांच हुई: "+x,
+ s_questions:"आपके लिए ज़्यादा से ज़्यादा 5 सवाल चुने जा रहे हैं",s_better:"एक सवाल और साफ किया गया",s_web:"हो सकता है कोई नियम छूटा हो। सरकारी वेबसाइट पर खोज रहे हैं",s_web_rule:x=>"सरकारी वेबसाइट पर मिला: "+x,s_plan:"आपके लिए कदम लिखे जा रहे हैं",
+ e_empty:"लिखें कि आपको क्या मदद चाहिए।",e_long:"थोड़ा छोटा लिखें।",e_private:"आधार, पैन, बैंक या फोन नंबर हटा दें।",e_busy:"यहां से बहुत सवाल आए हैं। एक घंटे बाद कोशिश करें।",e_expired:"यह पेज पुराना हो गया है। फिर से पूछें।",e_broken:"कुछ गड़बड़ हुई। फिर से कोशिश करें।",e_net:"इंटरनेट रुक गया। फिर से कोशिश करें।"
+}};
+const MODES=["find","about","stuck","choose","date"];
+const TYPES=[["General","layout-grid","All types","सभी"],["Education","school","Education","पढ़ाई"],["Social welfare","heart-handshake","Social welfare","समाज कल्याण"],["Farming","plant-2","Farming","खेती"],["Business","building-store","Business","व्यापार"],["Women & children","users","Women, children","महिला, बच्चे"],["Skills & jobs","tools","Skills, jobs","हुनर, काम"],["Health","heartbeat","Health","इलाज"],["Housing","home","Housing","घर"],["Banking","building-bank","Banking","बैंक"],["Sports","ball-football","Sports","खेल"]];
+const PAPERS=[["aadhaar","Aadhaar card","आधार कार्ड"],["bank","Bank passbook","बैंक पासबुक"],["birth","Birth certificate","जन्म प्रमाण पत्र"],["caste","Caste certificate","जाति प्रमाण पत्र"],["income","Income certificate","आय प्रमाण पत्र"],["residence","Residence proof","निवास प्रमाण पत्र"],["ration","Ration card","राशन कार्ड"],["marksheet","Marksheet","मार्कशीट"],["labour","Labour card","श्रमिक कार्ड"],["land","Land papers","ज़मीन के कागज़"],["disability","Disability certificate","विकलांगता प्रमाण पत्र"],["death","Death certificate","मृत्यु प्रमाण पत्र"]];
+const OPTIONS={who:[["me","Me","मेरे लिए"],["daughter","My daughter","मेरी बेटी"],["son","My son","मेरा बेटा"],["wife","My wife","मेरी पत्नी"],["husband","My husband","मेरे पति"],["mother","My mother","मेरी मां"],["father","My father","मेरे पिता"],["other","Someone else","कोई और"]],
+ gender:[["female","Female","महिला"],["male","Male","पुरुष"],["other","Other","अन्य"]],caste:[["General","General","सामान्य"],["OBC","OBC","ओबीसी"],["SC","SC","एससी"],["ST","ST","एसटी"],["EWS","EWS","ईडब्ल्यूएस"]],state:Object.entries(STATES).map(([a,b])=>[a,a,b])};
+const EXAMPLE={find:{en:"I'm a sanitation worker in Raipur, Chhattisgarh. My daughter is 17, in class 12, and wants medical coaching.",hi:"मैं रायपुर, छत्तीसगढ़ में सफाई कर्मचारी हूं। मेरी बेटी 17 साल की है, 12वीं में पढ़ती है और मेडिकल कोचिंग चाहती है।"},
+ about:{en:"What is PM Kisan, and who can get it?",hi:"पीएम किसान योजना क्या है और किसे मिलती है?"},stuck:{en:"My PM Kisan form was rejected because the land is in my father's name. What can I do?",hi:"मेरा पीएम किसान का फॉर्म रद्द हो गया क्योंकि ज़मीन मेरे पिता के नाम पर है। मैं क्या करूं?"},
+ choose:{en:"Can my son take both the Post Matric Scholarship for SC students and a state scholarship in Bihar?",hi:"क्या मेरा बेटा एससी पोस्ट मैट्रिक छात्रवृत्ति और बिहार की राज्य छात्रवृत्ति दोनों ले सकता है?"},date:{en:"What is the last date for the Post Matric Scholarship for SC students this year?",hi:"इस साल एससी पोस्ट मैट्रिक छात्रवृत्ति की आखिरी तारीख क्या है?"}};
+const TEAM=[["manager","user-star"],["finder","search"],["rule","list-check"],["web","world-search"],["skeptic","eye"],["planner","map-2"]];
+let lang="en",mode="find",type="General",view="home",last=null,answers=[],missed=false,shown=0,busy=0,steps=[],now="",seen=new Set(),again=false,hearing=null;
+try{lang=localStorage.getItem("lang")==="hi"?"hi":"en"}catch(e){}
+const t=(k,...a)=>{const v=T[lang][k];return typeof v==="function"?v(...a):v},L=x=>x[lang==="hi"?x.length-1:x.length-2];
+function el(tag,o={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(o)){if(k==="on")e.addEventListener("click",v);else if(k==="cls")e.className=v;else if(v!=null)e.setAttribute(k,v)}e.append(...kids.filter(k=>k!=null&&k!==""));return e}
+function icon(n){const s=document.createElementNS("http://www.w3.org/2000/svg","svg"),u=document.createElementNS("http://www.w3.org/2000/svg","use");s.setAttribute("class","i");s.setAttribute("aria-hidden","true");u.setAttribute("href","#i-"+n);s.append(u);return s}
+const ext=(url,text,cls)=>el("a",{href:url,target:"_blank",rel:"noopener",cls},text);
+
+function draw(){
+ document.documentElement.lang=lang;
+ document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+ document.querySelectorAll("[data-lang]").forEach(e=>e.setAttribute("aria-pressed",e.dataset.lang===lang));
+ $("nav").replaceChildren(...MODES.map(m=>el("button",{"aria-pressed":m===mode,on:()=>{if(busy)return;mode=m;$("err").textContent="";show("home")}},t(m))));
+ const f=mode==="find";
+ $("title").textContent=t("title_"+mode);$("sub").textContent=t("sub_"+mode);$("typebox").hidden=$("side").hidden=!f;$("two").className=f?"two":"two one";
+ $("q2").textContent=t(f?"q2_find":"q2_other");$("msg").placeholder=t(f?"ph_find":"ph_other");$("ask").textContent=t(f?"ask_find":"ask_other");$("mict").textContent=t(hearing?"stop":"speak");$("mic").classList.toggle("on",!!hearing);
+ $("types").replaceChildren(...TYPES.map(x=>el("button",{"aria-pressed":x[0]===type,on:()=>{type=x[0];draw()}},icon(x[1]),el("span",{},L(x)))));
+ const ticked=new Set([...document.querySelectorAll("#papers input:checked")].map(e=>e.value));
+ $("papers").replaceChildren(...PAPERS.map(x=>{const i=el("input",{type:"checkbox",value:x[0]});i.checked=ticked.has(x[0]);return el("label",{},i,L(x))}));
+ for(const k in OPTIONS){const v=$(k).value;$(k).replaceChildren(el("option",{value:""},t("pick")),...OPTIONS[k].map(x=>el("option",{value:x[0]},L(x))));$(k).value=v}
+ if(view==="working")drawWork();if(view==="questions")drawQuestions();if(view==="answer")drawAnswer();
+}
+function show(v){view=v;for(const s of["home","working","questions","answer"])$(s).hidden=s!==v;draw();scrollTo(0,0);const h={working:"wt",questions:"qt",answer:"at"}[v];if(h)$(h).focus({preventScroll:true})}
+
+function drawWork(){
+ $("wt").textContent=t(again?"wt2":"wt");
+ $("team").replaceChildren(...TEAM.map(([a,i])=>el("div",{cls:"ag"+(a===now?" now":seen.has(a)?" done":"")},el("div",{cls:"c"},icon(i)),el("b",{},t("a_"+a)),el("span",{},t("d_"+a)))));
+ $("feed").replaceChildren(...steps.slice(-9).reverse().map(s=>el("li",{},el("span",{cls:"mut"},s.at+" s"),el("span",{},t("s_"+s.key,s.text||s.n)))));
+}
+function drawQuestions(){
+ const q=last.questions;$("qt").textContent=t("qt",q.length);
+ $("qs").replaceChildren(...q.map((x,i)=>{
+  const a=x.kind==="number"?el("input",{inputmode:"numeric",maxlength:9,"aria-label":x.ask,placeholder:t("num")}):null;
+  if(a){a.value=/^\d+$/.test(answers[i]||"")?answers[i]:"";a.addEventListener("input",()=>{a.value=a.value.replace(/\D/g,"");answers[i]=a.value;missed=false;count()})}
+  const b=(a?["not_known"]:["yes","no","not_known"]).map(v=>el("button",{"aria-pressed":answers[i]===v,on:()=>{answers[i]=v;missed=false;drawQuestions()}},t(v==="not_known"?"dont":v)));
+  return el("div",{cls:"q"},el("span",{cls:"n"},String(i+1)),el("div",{},el("h3",{},x.ask),x.for.length?el("small",{},t("for")+x.for.join("; ")):null),el("div",{cls:"ans",role:"group","aria-label":x.ask},a,...b))}));count()}
+function count(){const n=last.questions.length,d=answers.filter(Boolean).length;$("qc").textContent=missed&&d<n?t("left",n-d):t("done",d,n);$("qc").style.color=missed&&d<n?"#B3261E":""}
+
+function part(h,...body){return el("div",{},el("h3",{},h),...body)}
+function one(r){
+ const ok=r.result==="eligible",box=el("div",{cls:"one-res"});
+ box.append(el("span",{cls:"tag "+r.result},t(r.result)),el("h2",{},r.name),el("p",{cls:"mut"},r.state+(r.full_name!==r.name?" · "+r.full_name:"")));
+ if(ok&&!r.asked_for)box.append(el("p",{style:"margin-top:10px;font-weight:600"},t("also")));
+ const papers=(k,list,i)=>list.length?part(t(k),el("ul",{cls:"plist"},...list.map(p=>el("li",{},icon(i),el("span",{},p))))):null;
+ if(r.gives&&r.result!=="not_eligible")box.append(part(t(ok?"what":"gives_other"),el("p",{cls:"gives"},r.gives)));
+ if(r.why)box.append(part(t(ok?"why":"why_"+r.result),el("p",{},r.why)));
+ if(ok||r.result==="can_be_eligible")box.append(el("div",{cls:"cols"},papers("have",r.have,"check"),papers("need",r.need,"file-plus")));
+ if(r.steps.length)box.append(part(t("todo"),el("ol",{cls:"steps"},...r.steps.map(s=>el("li",{},el("span",{},s))))));
+ else if(r.next)box.append(part(t("todo"),el("p",{},r.next)));
+ const w=r.web;
+ if(w.status&&r.result!=="not_eligible"){const d=el("div",{cls:"web"},el("h3",{},t("web"))),li=x=>el("li",{},x.text);
+  if(w.lines.length)d.append(el("p",{},t("web_found")),el("ul",{},...w.lines.map(li)));
+  if(w.confirm.length)d.append(el("p",{style:"font-weight:700;margin-top:14px"},t("confirm")),el("ul",{},...w.confirm.map(li)));
+  if(!w.lines.length&&!w.confirm.length)d.replaceChildren(el("h3",{},t("confirm")),el("p",{},t("web_nothing")));
+  const u=[...w.lines,...w.confirm].find(x=>x.url);if(u)d.append(el("p",{style:"margin-top:12px"},ext(u.url,t("source"))));box.append(d)}
+ if(r.link){const a=ext(r.link,t("official")+" ","go a noprint");a.append(icon("external-link"));box.append(a)}
+ if(r.rules.length)box.append(el("details",{},el("summary",{},t("rules")),...r.rules.map(x=>el("div",{cls:"rule"},el("b",{},(t("m_"+x.mark)||"")+": "),x.words.replace(/^[\s>*\-\d.]+/,""),x.said?el("div",{cls:"mut"},t("you")+x.said):null))));
+ if(r.from)box.append(el("p",{cls:"mut",style:"margin-top:18px;font-size:16px"},t("from",r.from)));
+ return box}
+function drawAnswer(){
+ const b=$("ab"),a=last;b.replaceChildren();$("as").textContent="";
+ if(a.type==="results"){
+  const n=a.rows.filter(r=>r.result==="eligible").length;
+  $("at").textContent=n?t("fit",n):t(a.rows.length?"nofit":"none");$("as").textContent=t(n?"fitsub":a.rows.length?"nofitsub":"nonesub");
+  if(!a.rows.length)return;
+  b.append(el("div",{cls:"res"},el("div",{cls:"list"},...a.rows.map((r,i)=>el("button",{"aria-pressed":i===shown,on:()=>{shown=i;drawAnswer();if(innerWidth<1000)document.querySelector(".one-res").scrollIntoView()}},el("span",{cls:"tag "+r.result},t(r.result)),el("b",{},r.name)))),one(a.rows[shown])));
+ }else if(a.type==="answer"){
+  const row=x=>el("div",{},x.text,el("small",{},x.name," ",x.url?ext(x.url,t("source")):null));
+  $("at").textContent=t(a.lines.length||a.web.length?"ans":a.ask?"askmore":"ans");
+  if(a.lines.length||a.web.length)b.append(el("div",{cls:"lines"},...a.lines.map(row),...a.web.map(row)));
+  if(a.ask)b.append(el("div",{cls:"web"},el("h3",{},t("askmore")),el("p",{},a.ask)));
+  if(a.not_said)b.append(el("div",{cls:"web"},el("h3",{},t("notsaid")),el("p",{},a.not_said)));
+  for(const s of a.schemes)if(s.link)b.append(el("p",{style:"margin-top:18px"},el("b",{},s.name)," · ",s.state," · ",ext(s.link,t("official")),el("br"),el("span",{cls:"mut"},s.from?t("from",s.from):"")));
+ }else{
+  $("at").textContent=t(a.status==="wrong_tab"?"wrong_tab":"reply");b.append(el("p",{cls:"lead"},a.text));
+  const x=TYPES.find(y=>y[0]===a.tab);if(x)b.append(el("button",{cls:"go",style:"margin-top:22px",on:()=>{type=x[0];mode="find";show("home");ask()}},t("goto",L(x))));
+ }}
+
+function fail(key,back){$("err").textContent=t("e_"+key)||t("e_broken");show(back);if(back==="questions"){$("qc").textContent=t("e_"+key);$("qc").style.color="#B3261E"}else $("msg").focus()}
+async function send(body,back){
+ if(busy)return;busy=1;steps=[];seen=new Set();now="";again=back==="questions";show("working");
+ const t0=Date.now();let end=null;
+ const take=e=>{if(e.type==="step"){if(e.agent&&e.agent!==now){if(now)seen.add(now);now=e.agent}steps.push({...e,at:Math.round((Date.now()-t0)/1000)});drawWork()}else if(e.type!=="wait")end=e};
+ try{
+  const r=await fetch("/api/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,lang})});
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf="";
+  for(;;){const{done,value}=await rd.read();buf+=dec.decode(value||new Uint8Array(),{stream:!done});const parts=buf.split("\n");buf=parts.pop();for(const p of parts)if(p.trim())take(JSON.parse(p));if(done)break}
+  if(buf.trim())take(JSON.parse(buf));
+ }catch(e){if(!end)end={type:"error",key:"net"}}
+ busy=0;
+ if(!end)end={type:"error",key:"broken"};
+ if(end.type==="error")return fail(end.key,back);
+ last=end;shown=0;
+ if(end.type==="questions"){answers=[];missed=false;show("questions")}else show("answer")
+}
+function ask(){
+ const m=$("msg").value.trim();if(m.length<5){$("err").textContent=t("e_empty");$("msg").focus();return}
+ $("err").textContent="";if(hearing)hearing.stop();
+ const f=mode==="find",form={};if(f)for(const k of["who","state","age","gender","income","caste","work"])form[k]=$(k).value.trim();
+ if(form.income)form.income=form.income.replace(/\D/g,"");
+ send({message:m,tab:f?type:"General",form,papers:f?[...document.querySelectorAll("#papers input:checked")].map(e=>e.value):[]},"home")
+}
+$("ask").onclick=ask;
+$("msg").oninput=()=>{$("err").textContent=""};
+$("qgo").onclick=()=>{if(last.questions.some((_,i)=>!answers[i])){missed=true;count();return}send({state:last.state,answers},"questions")};
+$("eg").onclick=()=>{$("msg").value=EXAMPLE[mode][lang];if(mode==="find"){type="Education";const v={who:"daughter",state:"Chhattisgarh",age:"17",gender:"female",income:"180000",caste:"SC",work:lang==="hi"?"सफाई कर्मचारी":"Sanitation worker"};for(const k in v)$(k).value=v[k];document.querySelectorAll("#papers input").forEach(e=>e.checked=["aadhaar","bank","birth"].includes(e.value))}$("err").textContent="";draw()};
+$("age").oninput=e=>e.target.value=e.target.value.replace(/\D/g,"");
+$("income").oninput=e=>{const n=e.target.value.replace(/\D/g,"").slice(0,9);e.target.value=n?Number(n).toLocaleString("en-IN"):""};
+$("new").onclick=$("logo").onclick=()=>{if(!busy)show("home")};
+$("print").onclick=()=>print();
+document.querySelectorAll("[data-lang]").forEach(e=>e.onclick=()=>{lang=e.dataset.lang;try{localStorage.setItem("lang",lang)}catch(x){}draw()});
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){$("mic").hidden=false;$("mic").onclick=()=>{if(hearing){hearing.stop();return}
+ const r=new SR(),old=$("msg").value.trim();r.lang=lang==="hi"?"hi-IN":"en-IN";r.interimResults=true;r.continuous=true;
+ r.onresult=e=>{$("msg").value=((old?old+" ":"")+[...e.results].map(x=>x[0].transcript).join(" ")).slice(0,1200)};
+ r.onend=r.onerror=()=>{hearing=null;draw()};hearing=r;r.start();draw()}}
+addEventListener("beforeunload",e=>{if(busy)e.preventDefault()});
+show("home");
+</script>
+</body>
+</html>
