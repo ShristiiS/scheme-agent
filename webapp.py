@@ -191,9 +191,13 @@ def last_event(case, lang, papers, log):
     write_in = language(case.message, lang)
     if case.status == "questions":
         asks = case.questions["details"]
-        said = translate(case.message, [d["ask"] for d in asks], write_in, log)
-        return {"type": "questions", "state": pack(case, {"lang": lang}),
-                "questions": [{"ask": text, "kind": "number" if d["type"] == "number" else "yes_no", "for": d.get("for") or []} for d, text in zip(asks, said)]}
+        said = translate(case.message, [x for d in asks for x in [d["ask"], *(d.get("lines") or [])]], write_in, log)
+        rows, at = [], 0
+        for d in asks:
+            size = len(d.get("lines") or [])
+            rows.append({"ask": said[at], "kind": d["type"] if d["type"] in ("number", "ticks") else "yes_no", "for": d.get("for") or [], **({"lines": said[at + 1:at + 1 + size]} if size else {})})
+            at += 1 + size
+        return {"type": "questions", "state": pack(case, {"lang": lang}), "questions": rows}
     if case.status == "continue":
         return {"type": "continue", "state": pack(case, {"lang": lang})}
     if case.status == "results":
@@ -231,7 +235,11 @@ def work(data, address, send):
         answers = []
         for n, d in enumerate(case.questions["details"]):
             a = str(given[n]) if n < len(given) else ""
-            fine = a.isdecimal() and len(a) <= 9 if d["type"] == "number" else a in ("yes", "no")
+            if d["type"] == "ticks":
+                ticked = a.split(",")
+                fine = a == "none" or (len(a) < 60 and all(x.isdecimal() and int(x) < len(d["lines"]) for x in ticked))
+            else:
+                fine = a.isdecimal() and len(a) <= 9 if d["type"] == "number" else a in ("yes", "no")
             answers.append(a if fine else "not_known")
         send({"type": "step", "agent": "manager", "key": "answers"})
         finish(case, answers, {}, log=log, more=save)

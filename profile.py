@@ -427,8 +427,6 @@ def _faults(p, detail):
     if _plain(text) == _plain(old):
         bad.append("this is the same question, so nothing is wrong with it")
     if p.get("kind") == "hard":
-        if detail.get("type") == "yes_no" and detail.get("good_answer") == "no" and len(detail.get("rules") or []) > 1:
-            bad.append("this question lists the people who are left out, and one Yes settles every line under it. It may ask about them together")
         return bad
     allowed, says = p.get("line_allows"), p.get("old_answer")
     if not (p.get("misjudged") or "").strip() or allowed not in ("yes", "no") or says not in ("yes", "no"):
@@ -586,6 +584,74 @@ def match_papers(papers, held, facts="", log=print):
     with ThreadPoolExecutor(2) as pool:
         a, b = pool.map(one, ("Rule agent", "Skeptic agent"))
     return {i: held[a[i]] for i in ids if a.get(i) and a[i] in held and a[i] == b.get(i)}
+
+
+TICK_REPORT = {"name": "report", "description": "Say the category of every question, and its line for the tick box.", "input_schema": {
+    "type": "object", "properties": {"questions": {"type": "array", "items": {"type": "object", "properties": {
+        "question_id": {"type": "string"},
+        "category": {"type": "string", "description": "the title of its category. Exactly the same words for every question of that category"},
+        "line": {"type": "string", "description": "a short line that is true exactly when the answer is Yes. Not a question"}},
+        "required": ["question_id", "category", "line"]}}}, "required": ["questions"]}}
+
+
+def tick_question(details, order, blocked=(), log=print, most=5):
+    """When the best scheme has more questions than fit, the ones of one category become one question with tick boxes. Every box keeps its own answer.
+    Only questions where Yes means "not for you" can be boxes. Everything else stays as it is."""
+    best = next((s for s in order if s not in blocked and any(s in d["slugs"] for d in details)), None)
+    if not best or sum(best in d["slugs"] for d in details) <= most:
+        return details
+    rows = {f"Q{n}": d for n, d in enumerate((d for d in details if d["slugs"] == [best] and d.get("type") == "yes_no" and d.get("good_answer") == "no"), 1)}
+    if len(rows) < 2:
+        return details
+    ids = [x["id"] for d in rows.values() for x in d["rules"]] + list(rows)
+
+    def check(r):
+        got = [x.get("question_id") for x in r.get("questions") or []]
+        bad = [] if sorted(got, key=str) == sorted(rows) else ["Give every question exactly once"]
+        for x in r.get("questions") or []:
+            line, q = (x.get("line") or "").strip(), x.get("question_id")
+            if not line or not (x.get("category") or "").strip() or "?" in line:
+                bad.append(f"{q}: write its category and one line that is not a question")
+            elif _shows_code(line, ids) or _shows_code(x["category"], ids):
+                bad.append(f"{q}: the user must not see an id")
+            elif q in rows and set(re.findall(r"\d+", line.replace(",", ""))) != set(re.findall(r"\d+", rows[q]["ask"].replace(",", ""))):
+                bad.append(f"{q}: the line must keep the same numbers as the question")
+        return bad
+
+    try:
+        report = run_agent(role="Profile agent", goal="Find the questions that belong to one category, and write a line for each tick box.",
+                           uses="nothing, only the questions in the task", limits="3 turns", report="every question once, with its category and its line",
+                           skill_name="ticks", task="Questions:\n" + "\n".join(f"{q}. {d['ask']}" for q, d in rows.items()),
+                           tools=[TICK_REPORT], do={}, check=check, max_turns=3, log=log)
+    except Exception as e:
+        log(f"  [code] the tick boxes could not be written: {e}")
+        report = None
+    groups = {}
+    for x in (report or {}).get("questions") or []:
+        groups.setdefault(_plain(x["category"]), []).append(x)
+    group = max(groups.values(), key=len, default=[])
+    if len(group) < 2:
+        return details
+    parts = [rows[x["question_id"]] for x in group]
+    log(f"  [code] one question with {len(parts)} tick boxes: {group[0]['category']}")
+    one = {"ask": group[0]["category"].strip(), "type": "ticks", "good_answer": "no", "lines": [x["line"].strip() for x in group], "parts": parts,
+           "rules": [x for d in parts for x in d["rules"]], "slugs": [best]}
+    return [one] + [d for d in details if not any(d is p for p in parts)]
+
+
+def split_ticks(details, answers):
+    """Every tick box becomes its own question again, with its own answer. answers: "0,2" for the ticked boxes, "none", or "not_known"."""
+    out, given = [], []
+    for d, a in zip(details, answers):
+        if d.get("type") != "ticks":
+            out.append(d)
+            given.append(a)
+            continue
+        on = {int(n) for n in str(a or "").split(",") if n.isdecimal()}
+        for n, part in enumerate(d["parts"]):
+            out.append(part)
+            given.append("yes" if n in on else "no" if on or a == "none" else "not_known")
+    return out, given
 
 
 def pick_questions(details, order, blocked=(), most=5):

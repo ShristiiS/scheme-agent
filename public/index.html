@@ -84,6 +84,7 @@ textarea::placeholder{color:#6C7871}
 .q h3{font-size:21px;font-weight:600;line-height:1.3}
 .q small{font-size:16px;color:var(--mut)}
 .ans{display:flex;gap:8px}
+.ticks{margin:8px 0 6px}.ticks label{display:flex;gap:12px;align-items:flex-start;padding:8px 0;cursor:pointer}.ticks input{width:23px;height:23px;accent-color:var(--go);margin:1px 0 0;flex:none}
 .ans button{border:1.5px solid var(--edge);border-radius:10px;padding:12px 21px;white-space:nowrap}
 .ans button:hover{border-color:var(--go)}
 .ans [aria-pressed=true]{background:var(--go);border-color:var(--go);color:#fff;font-weight:700}
@@ -232,7 +233,7 @@ const T={en:{
  clock:(s,q)=>"Working: "+Math.floor(s/60)+" min "+s%60+" s"+(q?". This step needs a little longer":""),s_more:"Still working. Nothing is lost",
  wt:"Our agents are checking schemes for you",wt2:"Our agents are checking your answers",wait:"This takes 3 to 5 minutes. Please keep this page open.",
  qt:n=>n==1?"1 question to be sure":n+" questions to be sure",qsub:"Your answers decide which schemes fit.",see:"See my answer",yes:"Yes",no:"No",dont:"Don't know",
- done:(a,b)=>a+" of "+b+" answered",left:n=>"Please answer "+n+" more",for:"For: ",num:"Type a number",
+ done:(a,b)=>a+" of "+b+" answered",left:n=>"Please answer "+n+" more",for:"For: ",num:"Type a number",tickall:"Tick everything that is true",noneof:"None of these",
  fit:n=>n==1?"Eligible for 1 scheme":"Eligible for "+n+" schemes",nofit:"No scheme is confirmed yet",none:"We found no scheme for this",
  fitsub:"The office makes the final decision.",nofitsub:"See what is still missing for each scheme.",nonesub:"Try writing your need in other words, or choose All types.",
  eligible:"Eligible",can_be_eligible:"Eligible after one step",not_confirmed:"Not sure yet",not_eligible:"Not eligible",
@@ -263,7 +264,7 @@ const T={en:{
  clock:(s,q)=>"काम चल रहा है: "+Math.floor(s/60)+" मिनट "+s%60+" सेकंड"+(q?"। इस काम में थोड़ा और समय लगेगा":""),s_more:"काम जारी है। कुछ भी खोया नहीं है",
  wt:"हमारे एजेंट आपके लिए योजनाएं जांच रहे हैं",wt2:"हमारे एजेंट आपके जवाब जांच रहे हैं",wait:"इसमें 3 से 5 मिनट लगते हैं। यह पेज खुला रखें।",
  qt:n=>"पक्का करने के लिए "+n+" सवाल",qsub:"आपके जवाब से तय होगा कि कौन सी योजना आपके लिए है।",see:"मेरा जवाब देखें",yes:"हां",no:"नहीं",dont:"पता नहीं",
- done:(a,b)=>b+" में से "+a+" जवाब दिए",left:n=>n+" सवाल और बाकी हैं",for:"योजना: ",num:"संख्या लिखें",
+ done:(a,b)=>b+" में से "+a+" जवाब दिए",left:n=>n+" सवाल और बाकी हैं",for:"योजना: ",num:"संख्या लिखें",tickall:"जो भी सच है, उस पर टिक करें",noneof:"इनमें से कोई नहीं",
  fit:n=>n+(n==1?" योजना के लिए पात्र":" योजनाओं के लिए पात्र"),nofit:"अभी कोई योजना पक्की नहीं है",none:"इसके लिए कोई योजना नहीं मिली",
  fitsub:"आखिरी फैसला सरकारी दफ्तर करता है।",nofitsub:"देखें कि हर योजना में क्या बाकी है।",nonesub:"अपनी ज़रूरत दूसरे शब्दों में लिखें, या \"सभी\" चुनें।",
  eligible:"पात्र",can_be_eligible:"एक काम के बाद पात्र",not_confirmed:"अभी पक्का नहीं",not_eligible:"पात्र नहीं",
@@ -324,10 +325,17 @@ function drawWork(){
 function drawQuestions(){
  const q=last.questions;$("qt").textContent=t("qt",q.length);
  $("qs").replaceChildren(...q.map((x,i)=>{
+  if(x.kind==="ticks")return ticks(x,i);
   const a=x.kind==="number"?el("input",{inputmode:"numeric",maxlength:9,"aria-label":x.ask,placeholder:t("num")}):null;
   if(a){a.value=/^\d+$/.test(answers[i]||"")?answers[i]:"";a.addEventListener("input",()=>{a.value=a.value.replace(/\D/g,"");answers[i]=a.value;missed=false;for(const o of a.parentElement.querySelectorAll("button"))o.setAttribute("aria-pressed","false");count()})}
   const b=(a?["not_known"]:["yes","no","not_known"]).map(v=>el("button",{"aria-pressed":answers[i]===v,on:e=>{answers[i]=v;missed=false;for(const o of e.currentTarget.parentElement.querySelectorAll("button"))o.setAttribute("aria-pressed",o===e.currentTarget);if(a)a.value="";count()}},t(v==="not_known"?"dont":v)));
   return el("div",{cls:"q"},el("span",{cls:"n"},String(i+1)),el("div",{},el("h3",{},x.ask),x.for.length?el("small",{},t("for")+x.for.join("; ")):null),el("div",{cls:"ans",role:"group","aria-label":x.ask},a,...b))}));count()}
+function ticks(x,i){
+ const on=()=>new Set(/^[\d,]+$/.test(answers[i]||"")?answers[i].split(","):[]);
+ const btn=["none","not_known"].map(v=>el("button",{"aria-pressed":answers[i]===v,on:()=>{answers[i]=v;missed=false;boxes.forEach(b=>b.checked=false);sync()}},t(v==="none"?"noneof":"dont")));
+ const boxes=x.lines.map((_,n)=>{const b=el("input",{type:"checkbox"});b.checked=on().has(String(n));b.addEventListener("change",()=>{answers[i]=boxes.map((c,k)=>c.checked?k:null).filter(k=>k!==null).join(",");missed=false;sync()});return b});
+ const sync=()=>{btn.forEach((b,k)=>b.setAttribute("aria-pressed",answers[i]===["none","not_known"][k]));count()};
+ return el("div",{cls:"q"},el("span",{cls:"n"},String(i+1)),el("div",{},el("h3",{},x.ask),el("p",{cls:"mut"},t("tickall")),el("div",{cls:"ticks",role:"group","aria-label":x.ask},...x.lines.map((s,n)=>el("label",{},boxes[n],el("span",{},s)))),x.for.length?el("small",{},t("for")+x.for.join("; ")):null),el("div",{cls:"ans"},...btn))}
 function count(){const n=last.questions.length,d=answers.filter(Boolean).length;$("qc").textContent=missed&&d<n?t("left",n-d):t("done",d,n);$("qc").style.color=missed&&d<n?"#B3261E":""}
 
 function part(h,...body){return el("div",{},el("h3",{},h),...body)}

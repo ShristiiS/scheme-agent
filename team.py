@@ -5,7 +5,7 @@ import agents
 from agents import apply_answers, double_check, number_facts, number_scheme, result_of, rule_agent, run_agent
 from cards import find_warnings
 from planner import answer_question, plan
-from profile import check_questions, detail_answers, join_questions, match_papers, pick_questions, read_profile
+from profile import check_questions, detail_answers, join_questions, match_papers, pick_questions, read_profile, split_ticks, tick_question
 from schemes import SCHEMES, STATES, TABS, find_scheme, read_scheme, search_schemes
 from web import look_up, missing_rules
 
@@ -575,6 +575,7 @@ def ask_user(case, log=print):
                 rule.update({"good_answer_differs": False, "unsure": False})  # the question check settled which answer is good
     blocked = {s for s, report in case.reports.items() for r in (report or {}).get("rules") or []
                if r.get("mark") == "unknown" and not r.get("group") and f"{s}:{r['id']}" not in asked}
+    details = tick_question(details, list(case.shortlist), blocked, log)
     details, case.unasked = pick_questions(details, list(case.shortlist), blocked)
     for item in details:  # the user sees which schemes a question is for
         item["for"] = [SCHEMES.get(s, {}).get("name") or s for s in item["slugs"]]
@@ -872,6 +873,10 @@ def finish(case, detail_answers_in, paper_answers, log=print, more=False):
     case.phase = "finish"
     case.later = []  # now the slow ones are checked too
     rule_map = {}
+    if any(d.get("type") == "ticks" for d in case.questions.get("details") or []):
+        asked = case.questions["details"]
+        given = detail_answers_in if isinstance(detail_answers_in, list) else [(detail_answers_in or {}).get(str(i), "not_known") for i in range(len(asked))]
+        case.questions["details"], detail_answers_in = split_ticks(asked, given + ["not_known"] * (len(asked) - len(given)))
     for i, detail in enumerate(case.questions.get("details") or []):
         answer = detail_answers_in[i] if isinstance(detail_answers_in, list) and i < len(detail_answers_in) else (
             (detail_answers_in or {}).get(str(i), "not_known") if isinstance(detail_answers_in, dict) else "not_known")

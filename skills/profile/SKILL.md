@@ -37,9 +37,6 @@ description: Turns the user's words into facts about the right person.
 21. Join papers only when they are the same paper for the same person. An income certificate and an income affidavit are different papers.
 22. Fill in an answer for a paper only when the user's own words say it.
 
-# Questions about who is left out
-- When a scheme leaves out many kinds of people, ask about all of them in one question: "Is anyone in your family any of these?" and list them in short, simple words. If the answer is Yes, the scheme does not fit.
-
 # Questions about a limit
 - A limit on how many people can get the help is not about how many people are in the family. Never ask how many children they have. Ask if that many have already got this help.
 - For "not more than N times", ask if they have already got it N or more times, because the next time would be one too many.
