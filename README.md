@@ -297,6 +297,6 @@ python run_local.py
 ## Credits
 
 - **Scheme data:** SmartDuke Technologies, [schemefit.com](https://schemefit.com), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-- **AI tools used while building:** Claude and Cursor
+
 
 Built by Shristi ([ShristiiS](https://github.com/ShristiiS)).
