@@ -6,6 +6,7 @@ from cards import find_warnings
 from planner import answer_question, plan
 from profile import check_questions, detail_answers, join_questions, match_papers, pick_questions, read_profile
 from schemes import SCHEMES, STATES, TABS, find_scheme, read_scheme, search_schemes
+from web import look_up
 
 TOP = 10
 MANAGER_TURNS = 15
@@ -149,7 +150,7 @@ def _profile_text(case):
 FRONT_REPORT = {"name": "report", "description": "Say what should happen with this question.", "input_schema": {
     "type": "object", "properties": {
         "action": {"type": "string", "enum": ["pass", "wrong_tab", "unclear", "reply"]},
-        "kind": {"type": "string", "enum": ["find", "about", "stuck", "choose"], "description": "for pass: what the user wants. find when you are not sure"},
+        "kind": {"type": "string", "enum": ["find", "about", "stuck", "choose", "date"], "description": "for pass: what the user wants. find when you are not sure"},
         "part": {"type": "string", "description": "the user's exact words for the part to do, empty when everything should be done"},
         "other_tab": {"type": "string", "enum": [""] + ALL_TABS, "description": "the right tab, or the tab for the part we leave out. Otherwise empty"},
         "to_user": {"type": "string", "description": "what to tell the user. Empty when nothing needs saying"}},
@@ -573,8 +574,13 @@ def start(message, tab="General", details="", papers=(), log=print):
         case.status = first["action"]
         return case
     case.part = first.get("part") or ""
-    if first.get("kind") in ("about", "stuck", "choose"):
-        case.answer = _try(lambda: answer_question(first["kind"], case.task(), _state_in(case) or "", log), log)
+    kind = first.get("kind")
+    if kind in ("about", "stuck", "choose", "date"):
+        case.answer = _try(lambda: answer_question(kind, case.task(), _state_in(case) or "", log), log) if kind != "date" else None
+        if not (case.answer or {}).get("lines"):  # a date question, or a scheme that is not in our file
+            web, remark = _try(lambda: look_up(case.task(), log), log) or ([], "")
+            if web or remark or kind == "date":
+                case.answer = {"lines": [], "ask": "", "not_said": remark, "schemes": [], "web": web}
         if case.answer:
             case.status = "answer"
             return case
