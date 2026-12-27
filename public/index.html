@@ -301,7 +301,7 @@ function draw(){
  document.documentElement.lang=lang;
  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
  document.querySelectorAll("[data-lang]").forEach(e=>e.setAttribute("aria-pressed",e.dataset.lang===lang));
- $("nav").replaceChildren(...MODES.map(m=>el("button",{"aria-pressed":m===mode,on:()=>{if(busy)return;mode=m;$("err").textContent="";show("home")}},t(m))));
+ $("nav").replaceChildren(...MODES.map(m=>el("button",{"aria-pressed":m===mode,on:()=>{if(busy)return;if(m!==mode)$("msg").value="";mode=m;$("err").textContent="";show("home")}},t(m))));
  const f=mode==="find";
  $("title").textContent=t("title_"+mode);$("sub").textContent=t("sub_"+mode);$("typebox").hidden=$("side").hidden=!f;$("two").className=f?"two":"two one";
  $("q2").textContent=t(f?"q2_find":"q2_other");$("msg").placeholder=t(f?"ph_find":"ph_other");$("ask").textContent=t(f?"ask_find":"ask_other");$("mict").textContent=t(hearing?"stop":"speak");$("mic").classList.toggle("on",!!hearing);

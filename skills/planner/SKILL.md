@@ -20,6 +20,7 @@ description: Tells the user what to do next, using only the scheme's own words.
 12. If the text does not say how to apply, give no steps.
 
 # Questions about schemes
+- The first line answers the user's question directly, in simple words. For a rejected form, say which rule or paper the reason is about, and what the user can correct. For which one or both, say first if both can be taken.
 13. About a scheme: say what it gives, who it is for, and how to apply. Three to six lines.
 14. Form rejected or stuck: find the rule or paper that the given reason is about. Say what the scheme asks for, and what the user can honestly correct. If the user gave no reason, ask for it. Never help to hide or change a true fact.
 15. Which one, or both: read every scheme the user names. Say what each gives, and whether the text allows taking both. If the text does not say, say that the office must confirm it. Do not choose only by the bigger amount.
