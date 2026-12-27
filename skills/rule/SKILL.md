@@ -77,3 +77,7 @@ description: Proves whether a person meets each rule and paper of a scheme.
 - When a scheme has separate lists for different kinds of people, use only the list that fits this person. Rules in the other lists are not rules for them: never ask about them, and never fail them on those.
 - If you cannot tell which list fits, ask that first. If they fail the list that fits, look at the other lists before you mark fail. If no list fits, it is fail.
 - Lists for different steps, such as registration and then application, are not separate kinds of people. All of them count.
+
+# Rules from the official website
+- A line that starts with "From the official website" is a rule of the scheme, found by the Web agent. Check it like every other rule.
+- After it comes what the page says. If the rule does not match those words, or it is about another scheme, leave it out.

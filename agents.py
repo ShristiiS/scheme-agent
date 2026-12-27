@@ -310,6 +310,9 @@ def number_facts(people):
     return {f"F{n}": fact for n, fact in enumerate(facts, 1)}
 
 
+EXTRA = {}  # rules found on official websites, for schemes whose own text shows a clue: {slug: [line]}
+
+
 def number_scheme(slug):
     scheme = read_scheme(slug)
     if "error" in scheme:
@@ -317,6 +320,8 @@ def number_scheme(slug):
     out = dict(scheme)
     for key, prefix in (("eligibility", "E"), ("benefits", "B"), ("papers", "P")):
         lines = [line.strip() for line in (scheme[key] or "").splitlines() if line.strip()]
+        if key == "eligibility":
+            lines += EXTRA.get(slug) or []
         out[key] = {f"{prefix}{n}": line for n, line in enumerate(lines, 1)}
     return out
 

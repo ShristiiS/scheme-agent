@@ -1,12 +1,13 @@
 """The team: Front Desk, Manager, Profile, Finder, Rule and Skeptic, working on one case."""
 import json, re, threading, time
 from concurrent.futures import ThreadPoolExecutor
+import agents
 from agents import apply_answers, double_check, number_facts, number_scheme, result_of, rule_agent, run_agent
 from cards import find_warnings
 from planner import answer_question, plan
 from profile import check_questions, detail_answers, join_questions, match_papers, pick_questions, read_profile
 from schemes import SCHEMES, STATES, TABS, find_scheme, read_scheme, search_schemes
-from web import look_up
+from web import look_up, missing_rules
 
 TOP = 10
 MANAGER_TURNS = 15
@@ -16,6 +17,8 @@ ALL_TABS = ["General"] + list(TABS)
 ORDER = ["eligible", "fits_rules", "can_be_eligible", "not_confirmed", "not_eligible"]
 GOOD = ("eligible", "fits_rules", "can_be_eligible")  # fits_rules: every rule is met, and only papers are left to tick
 DOUBT = ("name_and_rules", "two_rules", "not_checked")  # the scheme's own text does not fit together
+SHORT = 150  # letters. Rules this short may not be the whole story
+WEB_CHECKS = 2  # clues that are searched for one question, 1 search each
 _print = threading.Lock()
 
 
@@ -44,6 +47,7 @@ class Case:
         self.warnings = {}
         self.plans = {}
         self.answer = None
+        self.web = {}  # the clues: {slug: {"clue", "words", "status", "lines"}}
         self.held = [{"name": p, "answer": "yes", "ticked": True} for p in papers]  # papers the user told us about
 
     def facts(self):
@@ -84,7 +88,7 @@ class Case:
     def to_json(self):
         keep = ("message", "tab", "details", "part", "profile", "shortlist", "first", "reports", "questions",
                 "answered", "asked", "unasked", "finder_calls", "status", "to_user", "other_tab", "phase",
-                "new_facts_done", "rejected", "warnings", "plans", "answer", "held")
+                "new_facts_done", "rejected", "warnings", "plans", "answer", "held", "web")
         return json.dumps({k: getattr(self, k) for k in keep}, ensure_ascii=False)
 
     @classmethod
@@ -93,7 +97,15 @@ class Case:
         case = cls(data["message"], data.get("tab") or "General", data.get("details") or "")
         for key, value in data.items():
             setattr(case, key, value)
+        for slug, item in case.web.items():
+            _keep_lines(slug, item.get("lines"))
         return case
+
+
+def _keep_lines(slug, lines):
+    """The Rule agent and the Skeptic read these lines together with the scheme's own rules."""
+    if lines:
+        agents.EXTRA[slug] = [f"From the official website: {x['text']} The page says: {x['words'][:400]}" for x in lines]
 
 
 def _late(case):
@@ -267,6 +279,57 @@ def _run_many(slugs, one, log):
         return list(pool.map(one, slugs))
 
 
+def _clue(slug, report):
+    """Why a rule may be missing. No clue when the user has already failed a rule."""
+    if not report or result_of(report) == "not_eligible":
+        return None
+    scheme = read_scheme(slug)
+    if "error" in scheme:
+        return None
+    if len((scheme.get("eligibility") or "").strip()) <= SHORT:
+        return "short", "the rules in our file are very short"
+    for x in report.get("clues") or []:
+        if x.get("kind") == "elsewhere":
+            return "elsewhere", f"the scheme says its rules are in another document: {x['words']}"
+        if x.get("kind") == "paper":
+            return "paper", f"the scheme asks for this paper, and no rule says why: {x['words']}"
+    return None
+
+
+def _follow_clues(case, slugs, log):
+    """A clue starts one web search. When it finds a rule, the Rule agent reads the scheme again with it."""
+    found = [(s, _clue(s, case.first.get(s))) for s in case.shortlist if s in slugs and s not in case.web]
+    for slug, clue in found:
+        if clue:
+            case.web[slug] = {"clue": clue[0], "words": clue[1], "status": "not_checked", "lines": [], "confirm": []}
+    left = WEB_CHECKS - sum(x["status"] != "not_checked" for x in case.web.values())
+    go = [s for s, clue in found if clue][:max(0, left)]
+    if not go or _late(case):
+        return
+
+    def one(slug):
+        lines, item = [], case.web[slug]
+        lines.append(f"  [code] clue: {item['words']}")
+        found_now = _try(lambda: missing_rules(read_scheme(slug), item["words"], lines.append), lines.append)
+        rules, confirm = found_now or ([], [])
+        report = None
+        if found_now is not None:
+            item.update(status="found" if rules or confirm else "nothing", lines=rules, confirm=confirm)
+            _keep_lines(slug, rules)
+        if rules and not _late(case):
+            report = _try(lambda: rule_agent(slug, case.task(), log=lines.append), lines.append)
+        with _print:
+            log(f"  --- {SCHEMES.get(slug, {}).get('name') or slug}")
+            for line in lines:
+                log("  " + line)
+            for x in rules:
+                log(f"    [Web agent] found a rule: {x['text']}")
+        return slug, report
+
+    for slug, report in _run_many(go, one, log):
+        case.first[slug] = report or case.first[slug]
+
+
 def call_rule(case, slugs, log=print):
     if _with_user(case):
         return ASKED
@@ -290,6 +353,7 @@ def call_rule(case, slugs, log=print):
 
     for slug, report in _run_many(slugs, one, log):
         case.first[slug] = report
+    _follow_clues(case, slugs, log)
     return {"checked": slugs, "still_waiting": case.waiting()}
 
 
@@ -731,6 +795,7 @@ def results(case):
             "still_needed": {"rules": [r.get("words") for r in rules if r.get("mark") == "unknown"],
                              "papers": [p.get("words") for p in papers if p.get("mark") == "needed"]},
             "reason": next((r.get("words") for r in rules if r.get("mark") == "fail"), ""),
+            "web": case.web.get(slug) or {},
             "warnings": case.warnings.get(slug) or [],
             "check": [r.get("words") for r in rules if r.get("mark") == "unknown"],
         })
