@@ -417,7 +417,7 @@ $("new").onclick=$("logo").onclick=()=>{if(!busy)show("home")};
 $("print").onclick=()=>print();
 document.querySelectorAll("[data-lang]").forEach(e=>e.onclick=()=>{lang=e.dataset.lang;try{localStorage.setItem("lang",lang)}catch(x){}draw()});
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(SR){$("mic").hidden=false;$("mic").onclick=()=>{if(hearing){hearing.stop();return}
+if(0){$("mic").hidden=false;$("mic").onclick=()=>{if(hearing){hearing.stop();return}
  const r=new SR(),old=$("msg").value.trim();r.lang=lang==="hi"?"hi-IN":"en-IN";r.interimResults=true;r.continuous=true;
  r.onresult=e=>{$("msg").value=((old?old+" ":"")+[...e.results].map(x=>x[0].transcript).join(" ")).slice(0,1200)};
  let bad="";const say=(x,red)=>{$("err").textContent=x;$("err").style.color=red?"":"var(--go)"};
