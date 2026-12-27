@@ -1,7 +1,6 @@
 """Turn the user's words into facts, then check them."""
 import json, re
 from concurrent.futures import ThreadPoolExecutor
-from itertools import combinations
 from agents import _plain, run_agent
 from cards import NUMBERS, WHO, _allowed, _fits, _fix_value
 from match import LABELS, PAPER_LABELS
@@ -443,8 +442,10 @@ def _check_together(ask, rows, check_one, check_same, log, fine):
 
     def one(row):
         q = row["question_id"]
-        return q, ask("Skeptic agent", "Find out if this question would judge someone wrongly.", ONE_REPORT, "the question you read, and the problems you can prove",
-                           [row], lambda r: check_one(q, r))
+        work = lambda effort: ask("Skeptic agent", "Find out if this question would judge someone wrongly.", ONE_REPORT,
+                                  "the question you read, and the problems you can prove", [row], lambda r: check_one(q, r), effort)
+        # an unfinished check can lose the user's answer, so only this question is checked once more, with more thinking
+        return q, work("low") or fine.get(q) or work("")
 
     def same():
         return ask("Skeptic agent", "Find the questions that one answer settles.", SAME_REPORT, "the topic of every question, and the questions that belong together",
@@ -502,11 +503,11 @@ def check_questions(details, lines, log=print, facts=""):
             fine["same"] = r
         return other
 
-    def ask(role, goal, tool, report, rows, check):
+    def ask(role, goal, tool, report, rows, check, effort="low"):
         try:
             return run_agent(role=role, goal=goal, uses="nothing, only the task", limits="2 turns", report=report,
                              skill_name="questions", task=f"{facts}\n\nQuestions:\n{json.dumps(rows, ensure_ascii=False)}",
-                             tools=[tool], do={}, check=check, max_turns=2, log=log, effort="low")
+                             tools=[tool], do={}, check=check, max_turns=2, log=log, effort=effort)
         except Exception as e:
             log(f"  [code] the questions could not be checked: {e}")
             return None
@@ -577,17 +578,14 @@ def match_papers(papers, held, facts="", log=print):
 
 
 def pick_questions(details, order, blocked=(), most=5):
-    """Choose the questions that fully settle the most schemes. order: the schemes, best first.
+    """Choose the questions that fully settle the best schemes: the first one, then the next one, while there is room. order: the schemes, best first.
     blocked: schemes that no answer can settle."""
     needs = {s: {n for n, d in enumerate(details) if s in d["slugs"]} for s in order}
     can = [s for s in order if needs[s] and s not in blocked and len(needs[s]) <= most]
-    best, best_score = set(), (0, 0, 0)
-    for size in range(1, len(can) + 1):
-        for group in combinations(can, size):
-            chosen = set().union(*(needs[s] for s in group))
-            score = (size, -sum(order.index(s) for s in group), -len(chosen))
-            if len(chosen) <= most and (not best or score > best_score):
-                best, best_score = chosen, score
+    best = set()
+    for s in can:
+        if len(best | needs[s]) <= most:
+            best |= needs[s]
     shared = sorted(range(len(details)), key=lambda n: -len(details[n]["slugs"]))
     picked = [n for n in shared if n in best]
     picked += [n for n in shared if n not in best][:most - len(picked)]
