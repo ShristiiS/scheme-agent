@@ -354,7 +354,7 @@ QUESTION_REPORT = {"name": "report", "description": "Say which questions you rea
         "problems": {"type": "array", "description": "empty when every question is right", "items": {"type": "object", "properties": {
             "question_id": {"type": "string"},
             "ids": {"type": "array", "items": {"type": "string"}, "description": "the ids your question is for. Every id under this question must be used"},
-            "kind": {"type": "string", "enum": ["wrong", "unclear"], "description": "unclear when the line can mean more than one thing"},
+            "kind": {"type": "string", "enum": ["wrong", "hard", "unclear"], "description": "hard when it asks two things at once, or something nobody can know yet. unclear when the line can mean more than one thing"},
             "misjudged": {"type": "string", "description": "when wrong: the person this question would judge wrongly"},
             "line_allows": {"type": "string", "enum": ["yes", "no", ""], "description": "when wrong: does this line alone allow that person"},
             "old_answer": {"type": "string", "enum": ["yes", "no", ""], "description": "when wrong: that person's honest answer to the old question"},
@@ -362,8 +362,15 @@ QUESTION_REPORT = {"name": "report", "description": "Say which questions you rea
             "meaning_2": {"type": "string", "description": "when unclear: another meaning that allows different people"},
             "question": {"type": "string", "description": "one better Yes/No question for all these ids. When unclear: a safe one"},
             "good_answer": {"type": "string", "enum": ["yes", "no", ""], "description": "the answer that meets the rule. When unclear: in every meaning"}},
-            "required": ["question_id", "ids", "kind", "misjudged", "line_allows", "old_answer", "meaning_1", "meaning_2", "question", "good_answer"]}}},
-    "required": ["read", "problems"]}}
+            "required": ["question_id", "ids", "kind", "misjudged", "line_allows", "old_answer", "meaning_1", "meaning_2", "question", "good_answer"]}},
+        "same": {"type": "array", "description": "questions that one answer settles. Empty when there are none", "items": {"type": "object", "properties": {
+            "question_ids": {"type": "array", "items": {"type": "string"}},
+            "question": {"type": "string", "description": "the one Yes/No question that is right for all their lines"},
+            "good_answer": {"type": "string", "enum": ["yes", "no"], "description": "the answer that meets all their lines"}},
+            "required": ["question_ids", "question", "good_answer"]}}},
+    "required": ["read", "problems", "same"]}}
+
+
 def _meets(detail, rule):
     if detail.get("type") == "number":
         return f"a number {rule.get('test')} {rule.get('limit')}"
@@ -408,6 +415,8 @@ def _faults(p, detail):
         return bad
     if _plain(text) == _plain(old):
         bad.append("this is the same question, so nothing is wrong with it")
+    if p.get("kind") == "hard":
+        return bad
     allowed, says = p.get("line_allows"), p.get("old_answer")
     if not (p.get("misjudged") or "").strip() or allowed not in ("yes", "no") or says not in ("yes", "no"):
         bad.append("describe one person, whether the line allows them, and their answer to the old question")
@@ -447,7 +456,13 @@ def check_questions(details, lines, log=print, facts=""):
             rest = [x["id"] for x in by_q[q]["rules"] if x["id"] not in used]
             if rest:
                 bad[q].append(f"your question replaces the old one for every line under it. Add these ids too: {', '.join(rest)}")
-        last.update(report=r, bad={q for q, why in bad.items() if why})
+        joined = set()
+        for group in r.get("same") or []:
+            qs = group.get("question_ids") or []
+            if len(set(qs)) < 2 or any(q not in by_q or q in joined for q in qs) or not _one_question(group.get("question")) or group.get("good_answer") not in ("yes", "no"):
+                other.append("In same, use two or more real question ids, each one once, with one question and its good_answer")
+            joined.update(qs)
+        last.update(report=r, same=[] if other else r.get("same") or [], bad={q for q, why in bad.items() if why})
         return other + [f"{q}: {why}" for q, all_ in bad.items() for why in all_]
 
     def ask(role, goal, tool, report, rows, check):
@@ -467,6 +482,14 @@ def check_questions(details, lines, log=print, facts=""):
     skip = set() if found else last["bad"]
     unchecked = {x["id"] for q in skip for x in by_q[q]["rules"]}
     problems = [{**p, "question": _one_question(p.get("question"))} for p in (found or last["report"]).get("problems") or [] if p.get("question_id") in by_q and p["question_id"] not in skip]
+    same = [g for g in (found.get("same") if found else last["same"]) or [] if not set(g["question_ids"]) & skip]
+    unclear = {i for p in problems if p["kind"] == "unclear" for i in p["ids"]}
+    joined = {q for g in same for q in g["question_ids"]}
+    problems = [p for p in problems if p["question_id"] not in joined]  # one question for all of them replaces the single corrections
+    for g in same:
+        ids = [x["id"] for q in g["question_ids"] for x in by_q[q]["rules"]]
+        problems.append({"question_id": g["question_ids"][0], "ids": ids, "kind": "same", "question": _one_question(g["question"]),
+                         "good_answer": g["good_answer"]})
     gone = {i for p in problems for i in p["ids"]}
     kept = []
     for d in details:
@@ -474,9 +497,9 @@ def check_questions(details, lines, log=print, facts=""):
         if rules:
             kept.append({**d, "rules": rules, "slugs": sorted({_slug(x["id"]) for x in rules})})
     for p in problems:  # the Skeptic's question is the one we ask
-        log(f"  [code] {'safe question' if p['kind'] == 'unclear' else 'question changed'}: {by_q[p['question_id']]['ask']} -> {p['question']} (met by {p['good_answer']})")
+        log(f"  [code] {'safe question' if p['kind'] == 'unclear' else 'one question for all' if p['kind'] == 'same' else 'question changed'}: {by_q[p['question_id']]['ask']} -> {p['question']} (met by {p['good_answer']})")
         kept.append({"ask": p["question"], "type": "yes_no", "good_answer": p["good_answer"], "new_ids": list(p["ids"]),
-                     "careful_ids": list(p["ids"]) if p["kind"] == "unclear" else [],
+                     "careful_ids": [i for i in p["ids"] if i in unclear],
                      "rules": [{"id": i, "test": "", "limit": 0, "good_answer": p["good_answer"]} for i in p["ids"]],
                      "slugs": sorted({_slug(i) for i in p["ids"]})})
     return _merge_same(kept), unchecked

@@ -12,4 +12,6 @@ description: Checks that each question asks exactly what the scheme's rules say.
 8. Keep asking about the same person as the old question, unless the line is about someone else.
 9. Write only the question, with no notes. One thing in one question, in short and simple words, in the language of the old question. It must have a Yes or No answer. Never say which answer is better.
 10. Ask about something the user knows about their own life. Never "Do you meet this rule?"
-11. A line is unclear only if you can write two different meanings that would allow different people. Then write a safe question: its good answer must meet the line in both meanings. The other answer will not reject anyone.
+11. A question is hard when it asks two things at once, or about something nobody can know yet. Then ask only the one thing the line needs from this user now.
+12. When one answer settles two or more questions, put them in same, and write the one question that is right for all their lines.
+13. A line is unclear only if you can write two different meanings that would allow different people. Then write a safe question: its good answer must meet the line in both meanings. The other answer will not reject anyone.

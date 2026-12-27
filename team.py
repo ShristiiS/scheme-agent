@@ -13,8 +13,8 @@ MANAGER_TURNS = 15
 FINDER_TURNS = 7
 LIMIT = 150  # seconds for the reading. After this no new agent starts, and the ones already working may finish
 ALL_TABS = ["General"] + list(TABS)
-ORDER = ["eligible", "can_be_eligible", "not_confirmed", "not_eligible"]
-GOOD = ("eligible", "can_be_eligible")
+ORDER = ["eligible", "fits_rules", "can_be_eligible", "not_confirmed", "not_eligible"]
+GOOD = ("eligible", "fits_rules", "can_be_eligible")  # fits_rules: every rule is met, and only papers are left to tick
 DOUBT = ("name_and_rules", "two_rules", "not_checked")  # the scheme's own text does not fit together
 _print = threading.Lock()
 
@@ -73,6 +73,10 @@ class Case:
         if not report:
             return "not_confirmed"
         result = report.get("result") or result_of(report)
+        rules = [r.get("mark") for r in report.get("rules") or [] if r.get("mark") != "covered"]
+        if result == "not_confirmed" and rules and set(rules) <= {"pass", "fixable"}:
+            papers = {p.get("mark") for p in report.get("papers") or []}
+            result = "can_be_eligible" if "missing" in papers or "fixable" in rules else "fits_rules"
         if result in GOOD and any(w.get("kind") in DOUBT for w in self.warnings.get(slug) or []):
             return "not_confirmed"
         return result
@@ -351,7 +355,7 @@ def _use_held(case, log):
     """Papers the user already told us about are not asked again."""
     if not case.held:
         return
-    papers = _collect(case)[1]
+    papers = [p for p in _collect(case)[1] if case.result(p["id"].split(":", 1)[0]) in GOOD]
     found = _try(lambda: match_papers(papers, case.held, case.facts(), log), log) or {}
     for slug in {i.split(":", 1)[0] for i in found}:
         mine = {i.split(":", 1)[1]: h for i, h in found.items() if i.startswith(slug + ":")}
@@ -382,9 +386,8 @@ def ask_user(case, log=print):
         return {"error": "A scheme is not checked by both yet"}
     if not case.shortlist and case.finder_calls < 2:
         return {"error": "Nothing was found, and only one kind of search was tried"}
-    _use_held(case, log)
-    rules, papers = _collect(case)
-    if not rules and not papers:
+    rules = _collect(case)[0]  # papers are never asked here. The user ticks them inside each scheme that fits
+    if not rules:
         case.asked = True
         case.questions = {"details": [], "papers": []}
         return {"ask": "nothing needs an answer"}
@@ -394,12 +397,7 @@ def ask_user(case, log=print):
     def questions():
         return check_questions(join_questions(facts, rules, [], log).get("details") or [], lines, log, facts)
 
-    def paper_groups():
-        return join_questions(facts, [], papers, log).get("papers") or [] if papers else []
-
-    with ThreadPoolExecutor(2) as pool:  # both at the same time
-        first, second = pool.submit(questions), pool.submit(paper_groups)
-        (details, unchecked), groups = first.result(), second.result()
+    details, unchecked = questions()
     changed = {i: item for item in details for i in item.get("new_ids") or []}
     careful = {i for item in details for i in item.get("careful_ids") or []}
     for item_id in set(changed) | unchecked:
@@ -418,7 +416,7 @@ def ask_user(case, log=print):
     blocked = {s for s, report in case.reports.items() for r in (report or {}).get("rules") or []
                if r.get("mark") == "unknown" and not r.get("group") and f"{s}:{r['id']}" not in asked}
     details, case.unasked = pick_questions(details, list(case.shortlist), blocked)
-    case.questions = {"details": details, "papers": groups}
+    case.questions = {"details": details, "papers": []}
     case.asked = True
     case.status = "questions"
     return {"asked": len(case.questions["details"]) + len(case.questions["papers"]), "next": "the user answers now. Call report"}
@@ -519,7 +517,7 @@ def make_plans(case, log=print):
 
     def one(slug):
         lines = []
-        steps = _try(lambda: plan(slug, case.task(), lines.append), lines.append) or []
+        steps = _try(lambda: plan(slug, case.task(), lines.append), lines.append) or {}
         with _print:
             for line in lines:
                 log("  " + line)
@@ -601,6 +599,7 @@ def start(message, tab="General", details="", papers=(), log=print):
             _try(lambda: ask_user(case, log), log)
         case.status = "results" if not (case.questions["details"] or case.questions["papers"]) else "questions"
         if case.status == "results":
+            _use_held(case, log)
             check_warnings(case, log)
             make_plans(case, log)
     return case
@@ -684,6 +683,16 @@ def finish(case, detail_answers_in, paper_answers, log=print):
     return case
 
 
+def tick(case, slug, papers):
+    """The user ticks papers inside one scheme: {paper id: "yes" or "no"}. No AI, so it is instant."""
+    report = case.reports.get(slug)
+    if report:
+        report = {**report, "papers": [{**p, "mark": "needed"} if p.get("id") in papers and p.get("mark") in ("have", "missing") else p
+                                       for p in report.get("papers") or []]}
+        case.reports[slug] = apply_answers(report, {}, papers)
+    return case.result(slug)
+
+
 def _said(case, rule):
     """The user's own words that decided this rule. Never the agent's own explanation."""
     if (rule.get("why") or "").startswith("You answered"):
@@ -705,7 +714,9 @@ def results(case):
         rules, papers = report.get("rules") or [], report.get("papers") or []
         rows.append({
             "slug": slug, "name": scheme.get("name") or slug, "state": scheme.get("state") or "Central",
-            "result": case.result(slug), "steps": case.plans.get(slug) or [],
+            "result": case.result(slug),
+            "steps": (case.plans.get(slug) or {}).get("steps") or [],
+            "gives": (case.plans.get(slug) or {}).get("gives") or "", "asked_for": (case.plans.get(slug) or {}).get("asked_for") is not False,
             "benefits": scheme.get("benefits") or "", "how_to_apply": scheme.get("how_to_apply") or "",
             "apply_link": scheme.get("apply_link") or "", "myscheme_link": scheme.get("myscheme_link") or "",
             "information_from": scheme.get("information_from") or "",
@@ -719,7 +730,7 @@ def results(case):
             "warnings": case.warnings.get(slug) or [],
             "check": [r.get("words") for r in rules if r.get("mark") == "unknown"],
         })
-    rows.sort(key=lambda r: ORDER.index(r["result"]) if r["result"] in ORDER else 9)
+    rows.sort(key=lambda r: (ORDER.index(r["result"]) if r["result"] in ORDER else 9, not r["asked_for"]))
     return rows
 
 

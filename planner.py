@@ -10,8 +10,11 @@ LANGUAGE = "Write every line, and anything you ask, in the same language and the
 LINE = {"text": {"type": "string", "description": "one short line for the user"},
         "words": {"type": "string", "description": "the scheme's exact words that prove this line, copied"}}
 STEPS_REPORT = {"name": "report", "description": "Give the steps for this user.", "input_schema": {
-    "type": "object", "properties": {"steps": {"type": "array", "items": {
-        "type": "object", "properties": LINE, "required": ["text", "words"]}}}, "required": ["steps"]}}
+    "type": "object", "properties": {
+        "gives": {"type": "object", "properties": LINE, "required": ["text", "words"], "description": "what this user gets, in one line"},
+        "asked_for": {"type": "boolean", "description": "true when the scheme gives the kind of help the user asked for"},
+        "steps": {"type": "array", "items": {"type": "object", "properties": LINE, "required": ["text", "words"]}}},
+    "required": ["gives", "asked_for", "steps"]}}
 ANSWER_REPORT = {"name": "report", "description": "Answer the user's question.", "input_schema": {
     "type": "object", "properties": {
         "lines": {"type": "array", "items": {"type": "object", "properties": {
@@ -54,10 +57,10 @@ CHECK_REPORT = {"name": "report", "description": "Say which lines are wrong.", "
     "required": ["read", "wrong"]}}
 
 
-def _second_look(lines, slugs, log):
-    """The Skeptic reads every line. Where the simple line is wrong, the user sees the scheme's own words instead."""
+def _wrong(lines, slugs, log):
+    """The Skeptic reads every line against the scheme. Returns the numbers of the lines that are not true."""
     if not lines:
-        return lines
+        return set()
     shown = "\n\n".join(f"{n}. LINE: {x['text']}\nWORDS: {x['words']}" for n, x in enumerate(lines, 1))
     source = "\n\n".join(f"Scheme text:\n{_text(slug)}" for slug in slugs)
     numbers = set(range(1, len(lines) + 1))
@@ -69,31 +72,41 @@ def _second_look(lines, slugs, log):
     except Exception as e:
         log(f"  [code] the lines could not be checked: {e}")
         report = None
-    wrong = set((report or {}).get("wrong") or [])
-    for n in sorted(wrong):
-        log(f"  [code] shown in the scheme's own words: {lines[n - 1]['text']}")
-    return [{**x, "text": " ".join(x["words"].split())} if n in wrong else x for n, x in enumerate(lines, 1)]
+    return set((report or {}).get("wrong") or [])
+
+
+def _own_words(line, log):
+    log(f"  [code] shown in the scheme's own words: {line['text']}")
+    return {**line, "text": " ".join(line["words"].split())}
 
 
 def plan(slug, facts, log=print):
-    """The steps for this user, or an empty list when the scheme does not say."""
+    """What this user gets, whether it is the help they asked for, and the steps: {"gives", "asked_for", "steps"}."""
     scheme = read_scheme(slug)
     how = scheme.get("how_to_apply") or ""
-    if len(how) < 30:
-        return []
     source, last = _text(slug), {}
 
     def check(r):
         bad = [p for s in r.get("steps") or [] for p in _faults(s, source)]
-        last["steps"] = [] if bad else r.get("steps") or []
+        first = _faults(r.get("gives") or {}, source)
+        last.update(asked_for=r.get("asked_for") is not False, steps=[] if bad else r.get("steps") or [], gives={} if first else r["gives"])
+        bad = first + bad
         return bad + ([f"At most {MOST_STEPS} steps"] if len(r.get("steps") or []) > MOST_STEPS else [])
 
-    report = run_agent(role="Planner agent", goal="Tell this user the steps to apply.", uses="nothing, only the text in the task",
-                       limits=f"{PLAN_TURNS} turns", report="the steps, each with the scheme's words", skill_name="planner",
+    report = run_agent(role="Planner agent", goal="Tell this user what they get and the steps to apply.", uses="nothing, only the text in the task",
+                       limits=f"{PLAN_TURNS} turns", report="what the user gets, and the steps, each with the scheme's words", skill_name="planner",
                        task=f"{facts}\n\nThis user fits the scheme: {scheme['name']}\nThe scheme's own text follows.\n\nWhat it gives:\n{scheme['benefits']}\n\nPapers it asks for:\n{scheme['papers']}"
                             f"\n\nHow to apply:\n{how}\n\n{LANGUAGE}",
                        tools=[STEPS_REPORT], do={}, check=check, max_turns=PLAN_TURNS, log=log)
-    return _second_look((report or last).get("steps") or [], [slug], log)
+    found = report or last
+    gives, steps = found.get("gives") or {}, (found.get("steps") or []) if len(how) >= 30 else []
+    wrong = _wrong(([gives] if gives else []) + steps, [slug], log)
+    if gives:
+        gives = {} if 1 in wrong else gives  # then the page shows the scheme's own text
+        wrong = {n - 1 for n in wrong}
+    # a wrong step is shown in the scheme's own words, or left out when it is not about how to apply
+    steps = [_own_words(s, log) if n in wrong else s for n, s in enumerate(steps, 1) if n not in wrong or _plain(s["words"]) in _plain(how)]
+    return {"gives": gives.get("text") or "", "asked_for": found.get("asked_for") is not False, "steps": steps}
 
 
 def answer_question(kind, facts, state="", log=print):
@@ -131,4 +144,5 @@ def answer_question(kind, facts, state="", log=print):
     if not report or not (report.get("lines") or clean(report.get("ask"))):
         return None
     slugs = list(dict.fromkeys(line["slug"] for line in report["lines"]))
-    return {**report, "lines": _second_look(report["lines"], slugs, log), "ask": clean(report.get("ask")), "not_said": clean(report.get("not_said")), "schemes": [{k: read_scheme(s).get(k) for k in ("slug", "name", "state", "apply_link", "myscheme_link", "information_from")} for s in slugs]}
+    wrong = _wrong(report["lines"], slugs, log)
+    return {**report, "lines": [_own_words(x, log) if n in wrong else x for n, x in enumerate(report["lines"], 1)], "ask": clean(report.get("ask")), "not_said": clean(report.get("not_said")), "schemes": [{k: read_scheme(s).get(k) for k in ("slug", "name", "state", "apply_link", "myscheme_link", "information_from")} for s in slugs]}
