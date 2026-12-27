@@ -865,14 +865,13 @@ ANSWER_REPORT = {"name": "report", "description": "Say what every answer means f
 
 
 def judge_answers(case, asked, log=print):
-    """The Skeptic reads each rule with the user's real answer and decides. asked: [(question, "yes" or "no", [rule ids])].
-    The answer written down before the user spoke does not decide. Returns {rule id: "meets", "breaks" or "not_settled"}."""
+    """An answer that the app would not accept is never refused before the Skeptic reads the rule with it. asked: [(question, "yes" or "no", [rule ids])]. Returns {rule id: "meets", "breaks" or "not_settled"}."""
     rows, ids = [], {}
     for question, answer, rule_ids in asked:
         for rule_id in rule_ids:
             slug, number = rule_id.split(":", 1)
             rule = next((r for r in (case.reports.get(slug) or {}).get("rules") or [] if r["id"] == number and r.get("mark") == "unknown"), None)
-            if rule:
+            if rule and rule.get("good_answer") != answer:  # an accepted answer stays accepted
                 ids[f"A{len(rows) + 1}"] = rule_id
                 rows.append({"id": f"A{len(rows) + 1}", "scheme": SCHEMES.get(slug, {}).get("name") or "",
                              "rule": _line_text(slug, rule.get("line")) or rule.get("words") or "", "question": question, "users_answer": answer})
@@ -903,7 +902,7 @@ def _use_judged(case, asked, judged):
         for rule_id in rule_ids:
             slug, number = rule_id.split(":", 1)
             for rule in (case.reports.get(slug) or {}).get("rules") or []:
-                if rule["id"] != number or rule.get("mark") != "unknown":
+                if rule["id"] != number or rule.get("mark") != "unknown" or rule.get("good_answer") == answer:
                     continue
                 result = judged.get(rule_id)
                 if result == "meets":
