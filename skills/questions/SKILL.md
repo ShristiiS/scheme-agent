@@ -18,3 +18,4 @@ description: Checks that each question asks exactly what the scheme's rules say.
 14. When a line has a limit or a number, test the old question and your question with a person exactly at the limit, and with one just past it. Ask about the first number that is not allowed, or the last one that is.
 15. Never write "this scheme" or "this benefit" alone. The user sees questions from many schemes. Say what help it is, or name the scheme.
 16. For every question, write its topic: the one thing its answer tells us, in two to five words. Two questions that tell us the same thing get the same topic, and go together in same.
+17. A question that starts with "If" is wrong when the facts already show that the case is not this person's. Then the answer must never reject anyone.

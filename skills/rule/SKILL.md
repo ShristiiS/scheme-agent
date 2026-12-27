@@ -86,3 +86,6 @@ description: Proves whether a person meets each rule and paper of a scheme.
 - A limit on how many people can get the help is not about how many people are in the family. Never ask how many children they have. Ask if that many have already got this help.
 - For "not more than N times", ask if they have already got it N or more times, because the next time would be one too many.
 - Name the help or the scheme in the question. Never write only "this scheme" or "this benefit".
+
+# Rules for one case
+- Some rules are only for one case, such as "for exams that need a degree". First decide from the facts if that case is this person's. If it is not, put the rule in left_out and say why. Never ask about it.
