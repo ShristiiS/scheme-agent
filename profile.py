@@ -275,7 +275,7 @@ def _join(message, shown_rules, shown_papers, log):
         report="the joined details and papers", skill_name="profile",
         task=f"User message:\n{message}\n\nRules:\n{json.dumps(shown_rules, ensure_ascii=False)}\n\n"
              f"Papers:\n{json.dumps(shown_papers, ensure_ascii=False)}",
-        tools=[JOIN_REPORT], do={}, check=lambda r: [], max_turns=3, log=log)
+        tools=[JOIN_REPORT], do={}, check=lambda r: [], max_turns=3, log=log, effort="low")
 
 
 def join_questions(message, rules, papers, log=print):
@@ -506,7 +506,7 @@ def check_questions(details, lines, log=print, facts=""):
         try:
             return run_agent(role=role, goal=goal, uses="nothing, only the task", limits="2 turns", report=report,
                              skill_name="questions", task=f"{facts}\n\nQuestions:\n{json.dumps(rows, ensure_ascii=False)}",
-                             tools=[tool], do={}, check=check, max_turns=2, log=log)
+                             tools=[tool], do={}, check=check, max_turns=2, log=log, effort="low")
         except Exception as e:
             log(f"  [code] the questions could not be checked: {e}")
             return None

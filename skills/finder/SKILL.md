@@ -28,7 +28,7 @@ description: Finds schemes that may fit.
 
 ## E. Report
 14. Remove a scheme only if it is clearly for another state, for organisations, for a different need, or against a fact we already know. If you are not sure, keep it.
-15. From what is left, report the 10 that fit this person and need best, best first. Fewer is fine. Never add a poor one to reach 10.
+15. From what is left, report the 5 that fit this person and need best, best first. Fewer is fine. Never add a poor one to reach 5.
 16. Do not decide eligibility. That is the Rule agent's job.
 17. If a named scheme is not in our file, do not report another one as if it were the same.
 18. If many states have the scheme, report the one for the user's state, or all if the state is unknown.

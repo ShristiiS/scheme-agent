@@ -9,7 +9,7 @@ from profile import check_questions, detail_answers, join_questions, match_paper
 from schemes import SCHEMES, STATES, TABS, find_scheme, read_scheme, search_schemes
 from web import look_up, missing_rules
 
-TOP = 10
+TOP = 5
 MANAGER_TURNS = 15
 FINDER_TURNS = 7
 LIMIT = 150  # seconds for the reading. After this no new agent starts, and the ones already working may finish
@@ -18,6 +18,7 @@ ORDER = ["eligible", "fits_rules", "can_be_eligible", "not_confirmed", "not_elig
 GOOD = ("eligible", "fits_rules", "can_be_eligible")  # fits_rules: every rule is met, and only papers are left to tick
 DOUBT = ("name_and_rules", "two_rules", "not_checked")  # the scheme's own text does not fit together
 SHORT = 150  # letters. Rules this short may not be the whole story
+FRESH = 30  # seconds. The questions begin in a new request when this one has worked longer. Then they always have the full time
 SPLIT = 110  # seconds. On the website, the questions get a new request of their own after this
 FINISH_WAIT = 90  # seconds. After the answers, nobody waits longer than this for one more scheme
 PATIENCE = 40  # seconds. When most schemes are ready, the Manager waits only this long for the slow ones
@@ -137,7 +138,7 @@ def _try(work, log):
 
 
 def _room(case):
-    """Before the questions: 10 schemes in all. After the answers: 10 that are still possible."""
+    """Before the questions: 5 schemes in all. After the answers: 5 that are still possible."""
     if case.phase == "finish":
         return max(0, TOP - sum(case.result(s) != "not_eligible" for s in case.shortlist))
     return max(0, TOP - len(case.shortlist))
@@ -641,8 +642,8 @@ def _over(case):
 
 
 def _questions_now(case, log):
-    """Choosing the questions takes a while. On the website it starts in a new request when much time is gone."""
-    if case.more and case.rounds < ROUNDS and time.time() > case.deadline - LIMIT + SPLIT and not (case.waiting() or case.pending()):
+    """Choosing the questions takes a while. On the website it starts in a new request, so the time limit is never near."""
+    if case.more and case.rounds < ROUNDS and time.time() > case.deadline - LIMIT + FRESH and not (case.waiting() or case.pending()):
         case.split = True
         return OVER
     ready = [s for s in case.later if ("call_rule", s) in case.done]

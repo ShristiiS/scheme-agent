@@ -27,16 +27,16 @@ def skill(name):
     return text.split("---", 2)[2].strip()
 
 
-def ask_ai(system, messages, tools):
+def ask_ai(system, messages, tools, effort=""):
     """Tests may set SAVE_AI to a folder. Then the same question is never paid for twice. The website never sets it."""
     folder = os.environ.get("SAVE_AI")
     if not folder:
-        return _ask_ai(system, messages, tools)
-    key = hashlib.sha256(json.dumps([MODEL, system, messages, tools], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        return _ask_ai(system, messages, tools, effort)
+    key = hashlib.sha256(json.dumps([MODEL, system, messages, tools] + ([effort] if effort else []), sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     path = os.path.join(folder, key[:40] + ".json")
     if os.path.exists(path):
         return json.load(open(path, encoding="utf-8"))
-    reply = _ask_ai(system, messages, tools)
+    reply = _ask_ai(system, messages, tools, effort)
     os.makedirs(folder, exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(reply, f, ensure_ascii=False)
@@ -134,7 +134,7 @@ def _read(lines, silent):
             _pay(usage)
 
 
-def _ask_ai(system, messages, tools):
+def _ask_ai(system, messages, tools, effort=""):
     # caching: text the AI has already read is charged at a tenth of the price
     keep = {"cache_control": {"type": "ephemeral"}}
     last = messages[-1]["content"]
@@ -143,7 +143,9 @@ def _ask_ai(system, messages, tools):
     # without this, a long report comes only when all of it is written, and good work looks like silence
     tools = [{**x, "eager_input_streaming": True} if "input_schema" in x else x for x in tools]
     body = json.dumps({"model": MODEL, "max_tokens": 8000, "stream": True, "system": [{"type": "text", "text": system, **keep}],
-                       "messages": sent, "tools": tools}).encode()
+                       "messages": sent, "tools": tools,
+                       "thinking": {"type": "adaptive", "display": "summarized"},  # its thinking is sent too, so it does not look like silence
+                       **({"output_config": {"effort": effort}} if effort else {})}).encode()
     headers = {"content-type": "application/json", "x-api-key": api_key(), "anthropic-version": "2023-06-01"}
     silent = SEARCHING if any(str(x.get("type") or "").startswith("web_search") for x in tools) else SILENT
     for attempt in range(1, TRIES + 1):
@@ -226,7 +228,7 @@ def _check_report(block, tools, check):
         return [f"The report could not be read ({type(e).__name__}: {e}). Send the whole report again in the right shape"]
 
 
-def run_agent(role, goal, uses, limits, report, skill_name, task, tools, do, check, max_turns, log=print):
+def run_agent(role, goal, uses, limits, report, skill_name, task, tools, do, check, max_turns, log=print, effort=""):
     """Think, act, look, repeat. The AI chooses each action. Code only runs it and enforces the limits."""
     system = "\n".join([
         f"You are the {role} in a team that helps people in India find government schemes.",
@@ -241,7 +243,7 @@ def run_agent(role, goal, uses, limits, report, skill_name, task, tools, do, che
     messages = [{"role": "user", "content": task}]
     for turn in range(1, max_turns + 1):
         left = max_turns - turn
-        reply = ask_ai(system, messages, tools)
+        reply = ask_ai(system, messages, tools, **({"effort": effort} if effort else {}))
         messages.append({"role": "assistant", "content": reply["content"]})
         results = []
         for block in reply["content"]:

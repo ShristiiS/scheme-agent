@@ -94,6 +94,7 @@ textarea::placeholder{color:#6C7871}
 .list button{display:block;width:100%;text-align:left;padding:17px 20px;border-bottom:1px solid var(--line);line-height:1.3}
 .list button:hover{background:var(--pale)}
 .list [aria-pressed=true]{background:#E1F2E8;box-shadow:inset 5px 0 var(--go)}
+.list .others{color:var(--go);font-weight:650;border-bottom:0}
 .list b{display:block;margin-top:7px;font-weight:650}
 .tag{display:inline-block;border-radius:7px;padding:3px 11px;font-weight:700;font-size:16px}
 .eligible{background:var(--go);color:#fff}.can_be_eligible{background:#CFE9DA;color:#0A4F2B}.not_confirmed{background:#FFE7A8;color:#5C4200}.not_eligible{background:#E1E6E3;color:var(--ink)}
@@ -239,7 +240,7 @@ const T={en:{
  have:"Papers you have",need:"Papers also needed",todo:"What to do now",official:"Open the official page",also:"You may also use this. It is not exactly what you asked for.",
  web:"We also checked the official website",web_found:"Our file had only short rules. The official page also says:",web_nothing:"A rule may be missing in our file. We found nothing more, so please confirm on the official page.",confirm:"Please confirm on the official page",
  rules:"See every rule we checked",you:"You: ",m_pass:"Met",m_fail:"Not met",m_unknown:"Not known",m_fixable:"Can be done",from:d=>"Information from "+d+". Check it's still open.",
- again:"Ask something else",print:"Print or save as PDF",foot:"This is not a government website. Your answers are not saved. The agents can make mistakes, so check the official page before you apply.",
+ others:n=>`See ${n} other scheme${n>1?"s":""} we checked`,less:"Show only the top 3",again:"Ask something else",print:"Print or save as PDF",foot:"This is not a government website. Your answers are not saved. The agents can make mistakes, so check the official page before you apply.",
  ans:"Here is your answer",askmore:"We need one more thing from you",notsaid:"Please confirm with the office",source:"Official page",reply:"A message for you",wrong_tab:"This fits another type",goto:t=>"Continue with "+t,
  a_manager:"Manager",a_finder:"Finder",a_rule:"Rule agent",a_web:"Web agent",a_skeptic:"Skeptic",a_planner:"Planner",
  d_manager:"decides who works next",d_finder:"searches 4,693 schemes",d_rule:"reads every rule",d_web:"checks official websites when needed",d_skeptic:"looks for mistakes",d_planner:"writes your steps",
@@ -270,7 +271,7 @@ const T={en:{
  have:"आपके पास ये कागज़ हैं",need:"ये कागज़ भी चाहिए",todo:"अब क्या करें",official:"सरकारी पेज खोलें",also:"यह भी ले सकते हैं। यह बिल्कुल वही नहीं है जो आपने मांगा।",
  web:"हमने सरकारी वेबसाइट भी देखी",web_found:"हमारी फाइल में नियम छोटे थे। सरकारी पेज पर यह भी लिखा है:",web_nothing:"हो सकता है कोई नियम छूटा हो। हमें और कुछ नहीं मिला, इसलिए सरकारी पेज पर पक्का कर लें।",confirm:"सरकारी पेज पर पक्का कर लें",
  rules:"जांचे गए सभी नियम देखें",you:"आप: ",m_pass:"पूरा",m_fail:"पूरा नहीं",m_unknown:"पता नहीं",m_fixable:"हो सकता है",from:d=>"जानकारी "+d.replace("July","जुलाई")+" की है। देख लें कि योजना अभी खुली है।",
- again:"कुछ और पूछें",print:"प्रिंट करें या PDF बनाएं",foot:"यह सरकारी वेबसाइट नहीं है। आपके जवाब सेव नहीं होते। एजेंट से गलती हो सकती है, इसलिए आवेदन से पहले सरकारी पेज देख लें।",
+ others:n=>`जाँची गई ${n} और योजनाएं देखें`,less:"सिर्फ़ ऊपर की 3 दिखाएं",again:"कुछ और पूछें",print:"प्रिंट करें या PDF बनाएं",foot:"यह सरकारी वेबसाइट नहीं है। आपके जवाब सेव नहीं होते। एजेंट से गलती हो सकती है, इसलिए आवेदन से पहले सरकारी पेज देख लें।",
  ans:"आपका जवाब",askmore:"हमें आपसे एक बात और जाननी है",notsaid:"दफ्तर से पक्का कर लें",source:"सरकारी पेज",reply:"आपके लिए संदेश",wrong_tab:"यह दूसरे प्रकार में आता है",goto:t=>t+" में आगे बढ़ें",
  a_manager:"मैनेजर",a_finder:"खोजने वाला",a_rule:"नियम जांचने वाला",a_web:"वेब एजेंट",a_skeptic:"दोबारा जांचने वाला",a_planner:"योजना बनाने वाला",
  d_manager:"तय करता है, आगे कौन",d_finder:"4,693 योजनाओं में खोजता है",d_rule:"हर नियम पढ़ता है",d_web:"ज़रूरत पर सरकारी वेबसाइट देखता है",d_skeptic:"गलती ढूंढता है",d_planner:"आपके कदम लिखता है",
@@ -289,7 +290,7 @@ const EXAMPLE={find:{en:"I'm a sanitation worker in Raipur, Chhattisgarh. My dau
  about:{en:"What is PM Kisan, and who can get it?",hi:"पीएम किसान योजना क्या है और किसे मिलती है?"},stuck:{en:"My PM Kisan form was rejected because the land is in my father's name. What can I do?",hi:"मेरा पीएम किसान का फॉर्म रद्द हो गया क्योंकि ज़मीन मेरे पिता के नाम पर है। मैं क्या करूं?"},
  choose:{en:"Can my son take both the Post Matric Scholarship for SC students and a state scholarship in Bihar?",hi:"क्या मेरा बेटा एससी पोस्ट मैट्रिक छात्रवृत्ति और बिहार की राज्य छात्रवृत्ति दोनों ले सकता है?"},date:{en:"What is the last date for the Post Matric Scholarship for SC students this year?",hi:"इस साल एससी पोस्ट मैट्रिक छात्रवृत्ति की आखिरी तारीख क्या है?"}};
 const TEAM=[["manager","user-star"],["finder","search"],["rule","list-check"],["web","world-search"],["skeptic","eye"],["planner","map-2"]];
-let lang="en",mode="find",type="General",view="home",last=null,answers=[],missed=false,shown=0,busy=0,steps=[],now="",t0=0,moved=0,seen=new Set(),again=false,hearing=null;
+let lang="en",mode="find",type="General",view="home",last=null,answers=[],missed=false,shown=0,all=false,busy=0,steps=[],now="",t0=0,moved=0,seen=new Set(),again=false,hearing=null;
 try{lang=localStorage.getItem("lang")==="hi"?"hi":"en"}catch(e){}
 const t=(k,...a)=>{const v=T[lang][k];return typeof v==="function"?v(...a):v},L=x=>x[lang==="hi"?x.length-1:x.length-2];
 function el(tag,o={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(o)){if(k==="on")e.addEventListener("click",v);else if(k==="cls")e.className=v;else if(v!=null)e.setAttribute(k,v)}e.append(...kids.filter(k=>k!=null&&k!==""));return e}
@@ -356,7 +357,7 @@ function drawAnswer(){
   const n=a.rows.filter(r=>r.result==="eligible").length;
   $("at").textContent=n?t("fit",n):t(a.rows.length?"nofit":"none");$("as").textContent=t(n?"fitsub":a.rows.length?"nofitsub":"nonesub");
   if(!a.rows.length)return;
-  b.append(el("div",{cls:"res"},el("div",{cls:"list"},...a.rows.map((r,i)=>el("button",{"aria-pressed":i===shown,on:()=>{shown=i;drawAnswer();if(innerWidth<1000)document.querySelector(".one-res").scrollIntoView()}},el("span",{cls:"tag "+r.result},t(r.result)),el("b",{},r.name)))),one(a.rows[shown])));
+  b.append(el("div",{cls:"res"},el("div",{cls:"list"},...a.rows.slice(0,all?a.rows.length:3).map((r,i)=>el("button",{"aria-pressed":i===shown,on:()=>{shown=i;drawAnswer();if(innerWidth<1000)document.querySelector(".one-res").scrollIntoView()}},el("span",{cls:"tag "+r.result},t(r.result)),el("b",{},r.name))),a.rows.length>3?el("button",{cls:"others noprint","aria-expanded":all,on:()=>{all=!all;if(!all&&shown>2)shown=0;drawAnswer();document.querySelector(".others").focus()}},t(all?"less":"others",a.rows.length-3)):null),one(a.rows[shown])));
  }else if(a.type==="answer"){
   const row=x=>el("div",{},x.text,el("small",{},x.name," ",x.url?ext(x.url,t("source")):null));
   $("at").textContent=t(a.lines.length||a.web.length?"ans":a.ask?"askmore":"ans");
@@ -386,7 +387,7 @@ async function send(body,back){
  busy=0;
  if(!end)end={type:"error",key:"broken"};
  if(end.type==="error")return fail(end.key,back);
- last=end;shown=0;
+ last=end;shown=0;all=false;
  if(end.type==="questions"){answers=[];missed=false;show("questions")}else show("answer")
 }
 function ask(){
