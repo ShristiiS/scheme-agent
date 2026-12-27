@@ -2,14 +2,14 @@
 name: questions
 description: Checks that each question asks exactly what the scheme's rules say.
 ---
-1. The user answers these questions. The task shows who the user is and who needs the help. Every question must make sense to this user.
+1. The user answers these questions. The task shows who the user is and who needs the help.
 2. One question can belong to many schemes. Read every line under it before you judge it.
-3. Test it with different people. A question is wrong only if a person who meets the rule would give the bad answer, or a person who does not meet it would give the good answer. Describe that person in misjudged.
-4. If you cannot describe such a person, the question is right. Never change a question only for style or for other words with the same meaning.
+3. A question is wrong only if you can prove it with one person. Describe the person. Say whether this line alone allows that person, and what that person would honestly answer to the old question. Look only at this line, not at other rules.
+4. If the person gets the right result, the question is right. Leave it. Other words with the same meaning are not a reason to change it.
 5. Never add a condition that is not in the line.
 6. A limit on how many people can get the help is not a rule about how many people are in the family.
-7. The user sees only your question, not the old one. When a question is wrong, write one better question that is right for every line under it. Write a second one only when the lines need different things. Name the person the way the user does.
-8. Ask about something the user knows about their own life. Never "Do you meet this rule?"
-9. One thing in one question, in short and simple words, in the language of the old question. It must have a Yes or No answer. Never say which answer is better.
-10. If a line can mean more than one thing, its kind is unclear. Then write a safe question: its good answer must meet the line in every meaning. The other answer will not reject anyone.
-11. If another question in the list is already safe for that line, use its exact words.
+7. The user sees only your question, not the old one. When a question is wrong, write one better question that is right for every line under it. Write a second one only when the lines need different things.
+8. Keep asking about the same person as the old question, unless the line is about someone else.
+9. Write only the question, with no notes. One thing in one question, in short and simple words, in the language of the old question. It must have a Yes or No answer. Never say which answer is better.
+10. Ask about something the user knows about their own life. Never "Do you meet this rule?"
+11. A line is unclear only if you can write two different meanings that would allow different people. Then write a safe question: its good answer must meet the line in both meanings. The other answer will not reject anyone.

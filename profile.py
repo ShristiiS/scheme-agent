@@ -356,9 +356,13 @@ QUESTION_REPORT = {"name": "report", "description": "Say which questions you rea
             "ids": {"type": "array", "items": {"type": "string"}, "description": "the ids your question is for. Every id under this question must be used"},
             "kind": {"type": "string", "enum": ["wrong", "unclear"], "description": "unclear when the line can mean more than one thing"},
             "misjudged": {"type": "string", "description": "when wrong: the person this question would judge wrongly"},
+            "line_allows": {"type": "string", "enum": ["yes", "no", ""], "description": "when wrong: does this line alone allow that person"},
+            "old_answer": {"type": "string", "enum": ["yes", "no", ""], "description": "when wrong: that person's honest answer to the old question"},
+            "meaning_1": {"type": "string", "description": "when unclear: one meaning of the line"},
+            "meaning_2": {"type": "string", "description": "when unclear: another meaning that allows different people"},
             "question": {"type": "string", "description": "one better Yes/No question for all these ids. When unclear: a safe one"},
             "good_answer": {"type": "string", "enum": ["yes", "no", ""], "description": "the answer that meets the rule. When unclear: in every meaning"}},
-            "required": ["question_id", "ids", "kind", "misjudged", "question", "good_answer"]}}},
+            "required": ["question_id", "ids", "kind", "misjudged", "line_allows", "old_answer", "meaning_1", "meaning_2", "question", "good_answer"]}}},
     "required": ["read", "problems"]}}
 def _meets(detail, rule):
     if detail.get("type") == "number":
@@ -385,8 +389,31 @@ def _merge_same(details):
     return out
 
 
+def _faults(p, detail):
+    """Why this correction cannot be used. A question is changed only with a proof that code can check."""
+    text, old, bad = (p.get("question") or "").strip(), detail["ask"], []
+    good = p.get("good_answer")
+    if not text or good not in ("yes", "no"):
+        return ["write a better question and its good_answer"]
+    if "?" in text[:-1]:
+        bad.append("write only one question, with no notes")
+    if p.get("kind") == "unclear":
+        one, two = _plain(p.get("meaning_1") or ""), _plain(p.get("meaning_2") or "")
+        if not one or not two or one == two:
+            bad.append("write two different meanings of the line. If you cannot, the line is clear")
+        return bad
+    if _plain(text) == _plain(old):
+        bad.append("this is the same question, so nothing is wrong with it")
+    allowed, says = p.get("line_allows"), p.get("old_answer")
+    if not (p.get("misjudged") or "").strip() or allowed not in ("yes", "no") or says not in ("yes", "no"):
+        bad.append("describe one person, whether the line allows them, and their answer to the old question")
+    elif detail.get("type") == "yes_no" and (allowed == "yes") == (says == detail.get("good_answer")):
+        bad.append("this person gets the right result from the old question, so the question is right. Leave it")
+    return bad
+
+
 def check_questions(details, lines, log=print, facts=""):
-    """The Skeptic reads each question once, with every line it belongs to. When it corrects a question, its question is asked.
+    """The Skeptic reads each question once, with every line it belongs to. When it proves a question wrong, its question is asked.
     No question is ever dropped. lines: {id: {"scheme", "line"}}. Returns the details, and the ids nobody checked."""
     details = _merge_same(details)
     if not details:
@@ -394,25 +421,30 @@ def check_questions(details, lines, log=print, facts=""):
     by_q = {f"Q{n}": d for n, d in enumerate(details, 1)}
     rows = [{"question_id": q, "question": d["ask"], "belongs_to": [
         {"id": x["id"], **(lines.get(x["id"]) or {}), "answer_that_meets_the_rule": _meets(d, x)} for x in d["rules"]]} for q, d in by_q.items()]
+    last = {}
 
     def check(r):
-        bad = [f"You did not read this question: {q}" for q in by_q if q not in (r.get("read") or [])]
-        used = set()
+        bad = {q: [] for q in by_q}
+        for q in by_q:
+            if q not in (r.get("read") or []):
+                bad[q].append("you did not read this question")
+        other, used = [], set()
         for p in r.get("problems") or []:
             q, ids = p.get("question_id"), p.get("ids") or []
-            own = {x["id"] for x in by_q[q]["rules"]} if q in by_q else set()
+            if q not in by_q:
+                other.append(f"There is no question {q}")
+                continue
+            own = {x["id"] for x in by_q[q]["rules"]}
             if not ids or any(i not in own or i in used for i in ids):
-                bad.append(f"Use only the ids under {q}, each one once")
+                bad[q].append("use only the ids under this question, each one once")
             used.update(ids)
-            if p.get("kind") == "wrong" and not (p.get("misjudged") or "").strip():
-                bad.append(f"Describe the person {q} would judge wrongly. If there is none, the question is right")
-            if (not (p.get("question") or "").strip() or p.get("good_answer") not in ("yes", "no")):
-                bad.append(f"Write a better question and its good_answer for {q}")
+            bad[q] += _faults(p, by_q[q])
         for q in {p.get("question_id") for p in r.get("problems") or []} & set(by_q):
             rest = [x["id"] for x in by_q[q]["rules"] if x["id"] not in used]
             if rest:
-                bad.append(f"Your question replaces {q} for every line under it. Add these ids too: {', '.join(rest)}")
-        return bad
+                bad[q].append(f"your question replaces the old one for every line under it. Add these ids too: {', '.join(rest)}")
+        last.update(report=r, bad={q for q, why in bad.items() if why})
+        return other + [f"{q}: {why}" for q, all_ in bad.items() for why in all_]
 
     def ask(role, goal, tool, report, rows, check):
         try:
@@ -424,10 +456,13 @@ def check_questions(details, lines, log=print, facts=""):
             return None
 
     found = ask("Skeptic agent", "Find the questions that would judge someone wrongly.", QUESTION_REPORT,
-                "every question you read, and the problems", rows, check)
-    if not found:
+                "every question you read, and the problems you can prove", rows, check)
+    if not found and not last:
         return details, {x["id"] for d in details for x in d["rules"]}
-    problems = found.get("problems") or []
+    # out of turns: the corrections that were in order still count, and for the others the old question stays
+    skip = set() if found else last["bad"]
+    unchecked = {x["id"] for q in skip for x in by_q[q]["rules"]}
+    problems = [p for p in (found or last["report"]).get("problems") or [] if p.get("question_id") in by_q and p["question_id"] not in skip]
     gone = {i for p in problems for i in p["ids"]}
     kept = []
     for d in details:
@@ -440,7 +475,7 @@ def check_questions(details, lines, log=print, facts=""):
                      "careful_ids": list(p["ids"]) if p["kind"] == "unclear" else [],
                      "rules": [{"id": i, "test": "", "limit": 0, "good_answer": p["good_answer"]} for i in p["ids"]],
                      "slugs": sorted({_slug(i) for i in p["ids"]})})
-    return _merge_same(kept), set()
+    return _merge_same(kept), unchecked
 
 
 PAPER_MATCH = {"name": "report", "description": "Say for each paper which H paper is the same.", "input_schema": {
