@@ -237,7 +237,7 @@ const T={en:{
  fitsub:"The office makes the final decision.",nofitsub:"See what is still missing for each scheme.",nonesub:"Try writing your need in other words, or choose All types.",
  eligible:"Eligible",can_be_eligible:"Eligible after one step",not_confirmed:"Not sure yet",not_eligible:"Not eligible",
  what:"What you get",gives_other:"What this scheme gives",why:"Why you are eligible",why_can_be_eligible:"What is missing",why_not_confirmed:"Why we are not sure",why_not_eligible:"Why not",
- have:"Papers you have",need:"Papers also needed",todo:"What to do now",official:"Open the official page",also:"You may also use this. It is not exactly what you asked for.",
+ have:"Papers you have",need:"Papers also needed",todo:"What to do now",official:"Open the official page",office:"Department website (may not open)",also:"You may also use this. It is not exactly what you asked for.",
  web:"We also checked the official website",web_found:"Our file had only short rules. The official page also says:",web_nothing:"A rule may be missing in our file. We found nothing more, so please confirm on the official page.",confirm:"Please confirm on the official page",
  rules:"See every rule we checked",you:"You: ",m_pass:"Met",m_fail:"Not met",m_unknown:"Not known",m_fixable:"Can be done",from:d=>"Information from "+d+". Check it's still open.",
  others:n=>`See ${n} other scheme${n>1?"s":""} we checked`,less:"Show only the top 3",again:"Ask something else",print:"Print or save as PDF",foot:"This is not a government website. Your answers are not saved. The agents can make mistakes, so check the official page before you apply.",
@@ -268,7 +268,7 @@ const T={en:{
  fitsub:"आखिरी फैसला सरकारी दफ्तर करता है।",nofitsub:"देखें कि हर योजना में क्या बाकी है।",nonesub:"अपनी ज़रूरत दूसरे शब्दों में लिखें, या \"सभी\" चुनें।",
  eligible:"पात्र",can_be_eligible:"एक काम के बाद पात्र",not_confirmed:"अभी पक्का नहीं",not_eligible:"पात्र नहीं",
  what:"क्या मिलेगा",gives_other:"इस योजना में क्या मिलता है",why:"आप क्यों पात्र हैं",why_can_be_eligible:"क्या बाकी है",why_not_confirmed:"पक्का क्यों नहीं",why_not_eligible:"क्यों नहीं",
- have:"आपके पास ये कागज़ हैं",need:"ये कागज़ भी चाहिए",todo:"अब क्या करें",official:"सरकारी पेज खोलें",also:"यह भी ले सकते हैं। यह बिल्कुल वही नहीं है जो आपने मांगा।",
+ have:"आपके पास ये कागज़ हैं",need:"ये कागज़ भी चाहिए",todo:"अब क्या करें",official:"सरकारी पेज खोलें",office:"विभाग की वेबसाइट (शायद न खुले)",also:"यह भी ले सकते हैं। यह बिल्कुल वही नहीं है जो आपने मांगा।",
  web:"हमने सरकारी वेबसाइट भी देखी",web_found:"हमारी फाइल में नियम छोटे थे। सरकारी पेज पर यह भी लिखा है:",web_nothing:"हो सकता है कोई नियम छूटा हो। हमें और कुछ नहीं मिला, इसलिए सरकारी पेज पर पक्का कर लें।",confirm:"सरकारी पेज पर पक्का कर लें",
  rules:"जांचे गए सभी नियम देखें",you:"आप: ",m_pass:"पूरा",m_fail:"पूरा नहीं",m_unknown:"पता नहीं",m_fixable:"हो सकता है",from:d=>"जानकारी "+d.replace("July","जुलाई")+" की है। देख लें कि योजना अभी खुली है।",
  others:n=>`जाँची गई ${n} और योजनाएं देखें`,less:"सिर्फ़ ऊपर की 3 दिखाएं",again:"कुछ और पूछें",print:"प्रिंट करें या PDF बनाएं",foot:"यह सरकारी वेबसाइट नहीं है। आपके जवाब सेव नहीं होते। एजेंट से गलती हो सकती है, इसलिए आवेदन से पहले सरकारी पेज देख लें।",
@@ -348,6 +348,7 @@ function one(r){
   if(!w.lines.length&&!w.confirm.length)d.replaceChildren(el("h3",{},t("confirm")),el("p",{},t("web_nothing")));
   const u=[...w.lines,...w.confirm].find(x=>x.url);if(u)d.append(el("p",{style:"margin-top:12px"},ext(u.url,t("source"))));box.append(d)}
  if(r.link){const a=ext(r.link,t("official")+" ","go a noprint");a.append(icon("external-link"));box.append(a)}
+ if(r.office)box.append(el("p",{cls:"noprint",style:"margin-top:12px"},ext(r.office,t("office"))));
  if(r.rules.length)box.append(el("details",{},el("summary",{},t("rules")),...r.rules.map(x=>el("div",{cls:"rule"},el("b",{},(t("m_"+x.mark)||"")+": "),x.words.replace(/^[\s>*\-\d.]+/,""),x.said?el("div",{cls:"mut"},t("you")+x.said):null))));
  if(r.from)box.append(el("p",{cls:"mut",style:"margin-top:18px;font-size:16px"},t("from",r.from)));
  return box}
@@ -364,7 +365,7 @@ function drawAnswer(){
   if(a.lines.length||a.web.length)b.append(el("div",{cls:"lines"},...a.lines.map(row),...a.web.map(row)));
   if(a.ask)b.append(el("div",{cls:"web"},el("h3",{},t("askmore")),el("p",{},a.ask)));
   if(a.not_said)b.append(el("div",{cls:"web"},el("h3",{},t("notsaid")),el("p",{},a.not_said)));
-  for(const s of a.schemes)if(s.link)b.append(el("p",{style:"margin-top:18px"},el("b",{},s.name)," · ",s.state," · ",ext(s.link,t("official")),el("br"),el("span",{cls:"mut"},s.from?t("from",s.from):"")));
+  for(const s of a.schemes)if(s.link)b.append(el("p",{style:"margin-top:18px"},el("b",{},s.name)," · ",s.state," · ",ext(s.link,t("official")),s.office?" · ":null,s.office?ext(s.office,t("office")):null,el("br"),el("span",{cls:"mut"},s.from?t("from",s.from):"")));
  }else{
   $("at").textContent=t(a.status==="wrong_tab"?"wrong_tab":"reply");b.append(el("p",{cls:"lead"},a.text));
   const x=TYPES.find(y=>y[0]===a.tab);if(x)b.append(el("button",{cls:"go",style:"margin-top:22px",on:()=>{type=x[0];mode="find";show("home");ask()}},t("goto",L(x))));
