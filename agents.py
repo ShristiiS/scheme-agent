@@ -45,7 +45,28 @@ def ask_ai(system, messages, tools):
 
 SILENT = 15  # seconds without a new word. Then the reply is stuck, and the question is sent again
 SEARCHING = 45  # the same, when the AI may be reading websites
-TRIES = 5
+TRIES = 6
+CONNECT = 4  # seconds to open the connection. A good one needs less than 1
+
+
+class _Quick(http.client.HTTPSConnection):
+    """Gives up quickly on a connection that does not open. After that, the longer wait for words counts."""
+
+    def connect(self):
+        wait, self.timeout = self.timeout, CONNECT
+        try:
+            super().connect()
+        finally:
+            self.timeout = wait
+        self.sock.settimeout(wait)
+
+
+class _QuickHandler(urllib.request.HTTPSHandler):
+    def https_open(self, request):
+        return self.do_open(_Quick, request, context=self._context)
+
+
+_open = urllib.request.build_opener(_QuickHandler()).open
 tell = None  # the website on your own computer prints problems with the AI here
 
 
@@ -126,7 +147,7 @@ def _ask_ai(system, messages, tools):
     for attempt in range(1, TRIES + 1):
         began, wait = time.time(), 1
         try:
-            with urllib.request.urlopen(urllib.request.Request(API, body, headers), timeout=silent) as answer:
+            with _open(urllib.request.Request(API, body, headers), timeout=silent) as answer:
                 return _read(answer, silent)
         except urllib.error.HTTPError as e:
             problem = f"AI error {e.code}: {e.read().decode('utf-8', 'replace')[:300]}"
