@@ -1,5 +1,5 @@
 """The team: Front Desk, Manager, Profile, Finder, Rule and Skeptic, working on one case."""
-import json, re, threading, time
+import json, queue, re, threading, time
 from concurrent.futures import ThreadPoolExecutor
 import agents
 from agents import apply_answers, double_check, number_facts, number_scheme, result_of, rule_agent, run_agent
@@ -18,6 +18,7 @@ ORDER = ["eligible", "fits_rules", "can_be_eligible", "not_confirmed", "not_elig
 GOOD = ("eligible", "fits_rules", "can_be_eligible")  # fits_rules: every rule is met, and only papers are left to tick
 DOUBT = ("name_and_rules", "two_rules", "not_checked")  # the scheme's own text does not fit together
 SHORT = 150  # letters. Rules this short may not be the whole story
+PATIENCE = 25  # seconds. When most schemes are ready, the Manager waits only this long for the slow ones
 ROUNDS = 3  # how many times the website may go on after the time is over
 WEB_CHECKS = 2  # clues that are searched for one question, 1 search each
 _print = threading.Lock()
@@ -48,6 +49,8 @@ class Case:
         self.warnings = {}
         self.plans = {}
         self.answer = None
+        self.later = []  # slow schemes. They are checked after the user has answered
+        self.early = {}  # what the Skeptic already checked while other schemes were still being read
         self.rounds = 0  # how many times the work went on after the time was over
         self.web = {}  # the clues: {slug: {"clue", "words", "status", "lines"}}
         self.held = [{"name": p, "answer": "yes", "ticked": True} for p in papers]  # papers the user told us about
@@ -69,10 +72,10 @@ class Case:
         return self.facts() + (f"\nDo only this part: {self.part}" if self.part else "")
 
     def waiting(self):
-        return [s for s in self.shortlist if s not in self.first]
+        return [s for s in self.shortlist if s not in self.first and s not in self.later]
 
     def pending(self):
-        return [s for s in self.first if s not in self.reports]
+        return [s for s in self.first if s not in self.reports and s not in self.later]
 
     def result(self, slug):
         report = self.reports.get(slug)  # only a scheme checked by both agents has a result
@@ -88,7 +91,7 @@ class Case:
         return result
 
     def to_json(self):
-        keep = ("rounds", "message", "tab", "details", "part", "profile", "shortlist", "first", "reports", "questions",
+        keep = ("later", "rounds", "message", "tab", "details", "part", "profile", "shortlist", "first", "reports", "questions",
                 "answered", "asked", "unasked", "finder_calls", "status", "to_user", "other_tab", "phase",
                 "new_facts_done", "rejected", "warnings", "plans", "answer", "held", "web")
         return json.dumps({k: getattr(self, k) for k in keep}, ensure_ascii=False)
@@ -335,6 +338,35 @@ def _follow_clues(case, slugs, log):
         case.first[slug] = report or case.first[slug]
 
 
+def _run_most(case, slugs, one, log):
+    """All together. One slow scheme never holds up the others: it is checked after the user has answered."""
+    came, out = queue.Queue(), []
+
+    def work(slug):
+        try:
+            came.put(one(slug))
+        except Exception as e:
+            log(f"  [code] an agent stopped: {type(e).__name__}: {e}")
+            came.put(None)
+
+    for slug in slugs:
+        threading.Thread(target=work, args=(slug,), daemon=True).start()
+    most, until = max(2, (len(slugs) * 6 + 9) // 10), None
+    while len(out) < len(slugs):
+        if until is None and case.phase == "start" and len(out) >= most:
+            until = time.time() + PATIENCE
+        try:
+            out.append(came.get(timeout=max(0.01, until - time.time()) if until else None))
+        except queue.Empty:
+            break
+    out = [x for x in out if x]
+    slow = [s for s in slugs if s not in {x[0] for x in out}] if len(out) < len(slugs) and until else []
+    if slow:
+        case.later += slow
+        log(f"  [code] slow, checked after the answers: {', '.join(SCHEMES.get(s, {}).get('name') or s for s in slow)}")
+    return out, slow
+
+
 def call_rule(case, slugs, log=print):
     if _with_user(case):
         return ASKED
@@ -351,17 +383,41 @@ def call_rule(case, slugs, log=print):
                 report = rule_agent(slug, case.task(), log=lines.append)
             except Exception as e:
                 lines.append(f"  [code] could not check this scheme: {e}")
+        early = None
         with _print:
             log(f"  --- {SCHEMES.get(slug, {}).get('name') or slug}")
             for line in lines:
                 log("  " + line)
-        return slug, report
+        if report and report != NOT_READ and not _clue(slug, report) and not _late(case):
+            # the Skeptic does not wait for the other schemes. A scheme with a clue goes to the web first
+            log("  [Skeptic agent] starts early")
+            early = _double(case, slug, report)
+        return slug, report, early
 
-    for slug, report in _run_many(slugs, one, log):
+    ready, slow = _run_most(case, slugs, one, log)
+    for slug, report, early in ready:
         if report != NOT_READ:
             case.first[slug] = report
-    _follow_clues(case, slugs, log)
-    return {"checked": slugs, "still_waiting": case.waiting()}
+        if early and early[1] != NOT_READ:
+            case.early[slug] = early
+    _follow_clues(case, [x[0] for x in ready], log)
+    told = {"checked": [x[0] for x in ready], "still_waiting": case.waiting()}
+    if slow:
+        told["slow"] = {"schemes": slow, "note": "Go on with the others. These are checked after the user has answered"}
+    return told
+
+
+def _double(case, slug, first):
+    """The Skeptic checks one scheme: (slug, report, log lines)."""
+    lines, report = [], NOT_READ
+    if not _late(case):
+        report = None
+        try:
+            report = double_check(slug, case.task(), first, log=lines.append,
+                                  stop=lambda look: _late(case) if look == 0 else _half(case))
+        except Exception as e:
+            lines.append(f"  [code] could not double-check this scheme: {e}")
+    return slug, report, lines
 
 
 def call_skeptic(case, slugs, log=print):
@@ -372,22 +428,16 @@ def call_skeptic(case, slugs, log=print):
     def one(slug):
         if case.first[slug] is None:
             return slug, None
-        lines = []
-        report = NOT_READ
-        if not _late(case):
-            report = None
-            try:
-                report = double_check(slug, case.task(), case.first[slug], log=lines.append,
-                                      stop=lambda look: _late(case) if look == 0 else _half(case))
-            except Exception as e:
-                lines.append(f"  [code] could not double-check this scheme: {e}")
+        _, report, lines = case.early.pop(slug, None) or _double(case, slug, case.first[slug])
         with _print:
             log(f"  --- {SCHEMES.get(slug, {}).get('name') or slug}")
             for line in lines:
                 log("  " + line)
         return slug, report
 
-    for slug, report in _run_many(slugs, one, log):
+    ready, slow = _run_most(case, slugs, one, log)
+    slugs = [x[0] for x in ready]
+    for slug, report in ready:
         if report != NOT_READ:
             case.reports[slug] = report
     done = {"double_checked": [{"slug": s, "result": case.result(s)} for s in slugs]}
@@ -457,11 +507,14 @@ def ask_user(case, log=print):
         return {"error": "ask_user works only once"}
     if not case.finder_calls:
         return {"error": "No search was done yet"}
-    if case.waiting() or case.pending() or any(s not in case.reports for s in case.shortlist):
+    if case.waiting() or case.pending() or any(s not in case.reports for s in case.shortlist if s not in case.later):
         return {"error": "A scheme is not checked by both yet"}
     if not case.shortlist and case.finder_calls < 2:
         return {"error": "Nothing was found, and only one kind of search was tried"}
     rules = _collect(case)[0]  # papers are never asked here. The user ticks them inside each scheme that fits
+    if not rules and case.later:
+        case.later = []
+        return {"error": f"There is nothing to ask yet. Check these schemes first: {', '.join(case.waiting() + case.pending())}"}
     if not rules:
         case.asked = True
         case.questions = {"details": [], "papers": []}
@@ -473,6 +526,9 @@ def ask_user(case, log=print):
         return check_questions(join_questions(facts, rules, [], log).get("details") or [], lines, log, facts)
 
     details, unchecked = questions()
+    if unchecked and not _late(case):  # nobody may see a question that was not checked
+        log("  [code] the questions were not checked. Once more")
+        details, unchecked = questions()
     changed = {i: item for item in details for i in item.get("new_ids") or []}
     careful = {i for item in details for i in item.get("careful_ids") or []}
     for item_id in set(changed) | unchecked:
@@ -752,6 +808,7 @@ def _copy_papers(case, paper_map):
 def finish(case, detail_answers_in, paper_answers, log=print, more=False):
     case.deadline = time.time() + LIMIT
     case.phase = "finish"
+    case.later = []  # now the slow ones are checked too
     rule_map = {}
     for i, detail in enumerate(case.questions.get("details") or []):
         answer = detail_answers_in[i] if isinstance(detail_answers_in, list) and i < len(detail_answers_in) else (

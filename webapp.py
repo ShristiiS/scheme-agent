@@ -2,6 +2,7 @@
 import base64, hashlib, hmac, json, queue, re, threading, time, zlib
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler
+import agents
 from agents import api_key
 from schemes import SCHEMES, STATES
 from team import ALL_TABS, Case, finish, go_on, results, start
@@ -124,6 +125,10 @@ def progress(line):
         except ValueError:
             return None
         return {"agent": "finder", "key": "words", "text": str(told.get("words") or told.get("name") or "")[:120]}
+    if text.startswith("[Skeptic agent] starts early"):
+        return {"agent": "skeptic", "key": "early"}
+    if text.startswith("[code] slow, checked after the answers:"):
+        return {"key": "slow", "text": text.split(":", 1)[1].strip()[:200]}
     if text.startswith("--- "):
         return {"key": "read", "text": text[4:][:160]}
     if text.startswith("[Web agent] uses web_search"):
@@ -196,6 +201,7 @@ def work(data, address, send):
     def log(line):
         if SHOW:
             print(f"{time.time() - began:5.0f}s {str(line).strip()[:170]}")
+            agents.tell = lambda text: print(f"{time.time() - began:5.0f}s {text.strip()}")
         event = progress(str(line))
         if event:
             send({"type": "step", **event})

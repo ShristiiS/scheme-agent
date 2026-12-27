@@ -1,5 +1,5 @@
 """The engine that runs an agent, and the Rule agent."""
-import hashlib, json, os, queue, re, sys, threading, time, urllib.error, urllib.request
+import hashlib, http.client, json, os, re, sys, threading, time, urllib.error, urllib.request
 from schemes import read_scheme
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -43,46 +43,74 @@ def ask_ai(system, messages, tools):
     return reply
 
 
-SLOW = 45  # seconds. A reply that takes longer is usually stuck
+SILENT = 15  # seconds without a new word. Then the reply is stuck, and the question is sent again
+SEARCHING = 45  # the same, when the AI may be reading websites
+TRIES = 5
+tell = None  # the website on your own computer prints problems with the AI here
 
 
-def _pay(reply):
-    u = reply["usage"]
+class Stuck(Exception):
+    pass
+
+
+def _pay(u):
     new, saved = u.get("cache_creation_input_tokens") or 0, u.get("cache_read_input_tokens") or 0
     with _count:
-        spent["in"] += u["input_tokens"] + new + saved
-        spent["out"] += u["output_tokens"]
-        spent["cost"] += (u["input_tokens"] + new * 1.25 + saved * 0.1) * PRICE_IN + u["output_tokens"] * PRICE_OUT
+        spent["in"] += (u.get("input_tokens") or 0) + new + saved
+        spent["out"] += u.get("output_tokens") or 0
+        spent["cost"] += ((u.get("input_tokens") or 0) + new * 1.25 + saved * 0.1) * PRICE_IN + (u.get("output_tokens") or 0) * PRICE_OUT
 
 
-def _post(body, headers):
-    """Send the question. When no answer comes in SLOW seconds, send it once more, and take the answer that comes first."""
-    came = queue.Queue()
-
-    def one():
-        try:
-            reply = json.load(urllib.request.urlopen(urllib.request.Request(API, body, headers), timeout=120))
-            _pay(reply)
-            came.put((reply, None))
-        except Exception as e:
-            came.put((None, e))
-
-    sent = failed = 0
-    while True:
-        if not sent:
-            threading.Thread(target=one, daemon=True).start()
-            sent = 1
-        try:
-            reply, error = came.get(timeout=SLOW if sent == 1 else None)
-        except queue.Empty:
-            threading.Thread(target=one, daemon=True).start()
-            sent = 2
-            continue
-        if error is None:
-            return reply
-        failed += 1
-        if failed == sent:
-            raise error
+def _read(lines, silent):
+    """Put the reply together word by word. Raises Stuck when no new word comes for too long."""
+    blocks, texts, usage, reply, last = {}, {}, {}, {}, time.time()
+    try:
+        for raw in lines:
+            line = raw.decode("utf-8").strip()
+            if not line.startswith("data:"):
+                continue
+            e = json.loads(line[5:])
+            kind = e.get("type")
+            if kind == "ping":
+                if time.time() - last > silent:
+                    raise Stuck("only empty signals came")
+                continue
+            last = time.time()
+            if kind == "message_start":
+                reply = e["message"]
+                usage.update(reply.get("usage") or {})
+            elif kind == "content_block_start":
+                blocks[e["index"]], texts[e["index"]] = dict(e["content_block"]), ""
+            elif kind == "content_block_delta":
+                block, d = blocks[e["index"]], e["delta"]
+                if d["type"] == "text_delta":
+                    block["text"] = (block.get("text") or "") + d["text"]
+                elif d["type"] == "input_json_delta":
+                    texts[e["index"]] += d["partial_json"]
+                elif d["type"] == "citations_delta":
+                    block["citations"] = (block.get("citations") or []) + [d["citation"]]
+                elif d["type"] == "thinking_delta":
+                    block["thinking"] = (block.get("thinking") or "") + d["thinking"]
+                elif d["type"] == "signature_delta":
+                    block["signature"] = d["signature"]
+            elif kind == "content_block_stop":
+                if texts.get(e["index"]):
+                    try:
+                        blocks[e["index"]]["input"] = json.loads(texts[e["index"]])
+                    except ValueError:
+                        blocks[e["index"]]["input"] = {}  # cut off in the middle. The agent is asked to report again
+            elif kind == "message_delta":
+                reply["stop_reason"] = (e.get("delta") or {}).get("stop_reason")
+                usage.update({k: v for k, v in (e.get("usage") or {}).items() if v is not None})
+            elif kind == "message_stop":
+                reply["content"], reply["usage"] = [blocks[n] for n in sorted(blocks)], usage
+                return reply
+            elif kind == "error":
+                raise Stuck((e.get("error") or {}).get("message") or "the AI stopped")
+        raise Stuck("the reply ended too early")
+    finally:
+        if usage:
+            _pay(usage)
 
 
 def _ask_ai(system, messages, tools):
@@ -91,20 +119,28 @@ def _ask_ai(system, messages, tools):
     last = messages[-1]["content"]
     last = [{"type": "text", "text": last}] if isinstance(last, str) else last
     sent = messages[:-1] + [{"role": "user", "content": last[:-1] + [{**last[-1], **keep}]}]
-    body = json.dumps({"model": MODEL, "max_tokens": 8000, "system": [{"type": "text", "text": system, **keep}],
+    body = json.dumps({"model": MODEL, "max_tokens": 8000, "stream": True, "system": [{"type": "text", "text": system, **keep}],
                        "messages": sent, "tools": tools}).encode()
     headers = {"content-type": "application/json", "x-api-key": api_key(), "anthropic-version": "2023-06-01"}
-    for attempt in range(3):
+    silent = SEARCHING if any(str(x.get("type") or "").startswith("web_search") for x in tools) else SILENT
+    for attempt in range(1, TRIES + 1):
+        began, wait = time.time(), 1
         try:
-            return _post(body, headers)
+            with urllib.request.urlopen(urllib.request.Request(API, body, headers), timeout=silent) as answer:
+                return _read(answer, silent)
         except urllib.error.HTTPError as e:
-            message = e.read().decode("utf-8", "replace")
-            if e.code not in (429, 500, 502, 503, 529) or attempt == 2:
-                raise RuntimeError(f"AI error {e.code}: {message[:300]}")
-        except (urllib.error.URLError, TimeoutError) as e:
-            if attempt == 2:
-                raise RuntimeError(f"No connection to the AI: {e}")
-        time.sleep(3 * (attempt + 1))
+            problem = f"AI error {e.code}: {e.read().decode('utf-8', 'replace')[:300]}"
+            if e.code not in (429, 500, 502, 503, 529) or attempt == TRIES:
+                raise RuntimeError(problem)
+            told = (e.headers or {}).get("retry-after") or ""
+            wait = min(int(told), 30) if told.isdecimal() else 2 * attempt
+        except (Stuck, OSError, ValueError, http.client.HTTPException) as e:  # OSError: no connection, or silence
+            problem = f"the AI was silent: {type(e).__name__}: {e}"
+            if attempt == TRIES:
+                raise RuntimeError(f"No answer from the AI after {TRIES} tries: {e}")
+        if tell:
+            tell(f"  [code] try {attempt}, after {time.time() - began:.0f} s: {problem[:140]}. Asking again")
+        time.sleep(wait)
 
 
 def _from_text(value, opening):

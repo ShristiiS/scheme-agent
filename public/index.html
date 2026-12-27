@@ -245,7 +245,8 @@ const T={en:{
  d_manager:"decides who works next",d_finder:"searches 4,693 schemes",d_rule:"reads every rule",d_web:"checks official websites when needed",d_skeptic:"looks for mistakes",d_planner:"writes your steps",
  s_start:"The Manager is reading your question",s_answers:"The Manager is using your answers",s_profile:"Understanding who needs the help",s_search:"The Finder is searching for schemes",s_again:"The Finder is searching again, for better schemes",s_words:x=>"Searching: "+x,
  s_rule:x=>"The Rule agent is reading every rule of "+x+(x==1?" scheme":" schemes"),s_skeptic:x=>"The Skeptic is checking "+x+(x==1?" scheme":" schemes")+" again, to find mistakes",s_read:x=>"Checked: "+x,
- s_questions:"Choosing at most 5 questions for you",s_better:"The Skeptic made a question clearer",s_web:"A rule may be missing. The Web agent is searching official websites",s_web_rule:x=>"Found on the official website: "+x,s_plan:"The Planner is writing your steps",
+ s_questions:"Choosing at most 5 questions for you",s_better:"The Skeptic made a question clearer",s_web:"A rule may be missing. The Web agent is searching official websites",s_web_rule:x=>"Found on the official website: "+x,s_plan:"The Planner is writing your steps",s_early:"The Skeptic is already checking a scheme that is ready",s_slow:x=>"Slow, so we check it after your answers: "+x,
+ listen:"Listening. Speak now.",m_blocked:"Chrome is not allowed to use the microphone. Click the icon left of the web address, set Microphone to Allow, and press Speak again.",m_net:"Your voice could not reach Google's speech service. Check the internet, or type your question.",m_nomic:"No microphone was found on this device.",m_quiet:"We heard nothing. Press Speak and talk close to the microphone.",m_other:x=>"Speaking did not work ("+x+"). Please type your question.",
  e_empty:"Please write what help you need.",e_long:"Please write a shorter message.",e_private:"Please remove the Aadhaar, PAN, bank or phone number.",e_busy:"Too many questions from this place. Please try again after one hour.",e_expired:"This page is too old. Please ask again.",e_broken:"Something went wrong. Please try again.",e_net:"The internet connection stopped. Please try again."
 },hi:{
  find:"योजना खोजें",about:"योजना के बारे में",stuck:"फॉर्म रद्द हुआ",choose:"कौन सी चुनें?",date:"आखिरी तारीख",
@@ -275,7 +276,8 @@ const T={en:{
  d_manager:"तय करता है, आगे कौन",d_finder:"4,693 योजनाओं में खोजता है",d_rule:"हर नियम पढ़ता है",d_web:"ज़रूरत पर सरकारी वेबसाइट देखता है",d_skeptic:"गलती ढूंढता है",d_planner:"आपके कदम लिखता है",
  s_start:"मैनेजर आपका सवाल पढ़ रहा है",s_answers:"मैनेजर आपके जवाब देख रहा है",s_profile:"समझ रहे हैं कि मदद किसे चाहिए",s_search:"योजनाएं खोजी जा रही हैं",s_again:"और अच्छी योजनाएं खोजी जा रही हैं",s_words:x=>"खोज: "+x,
  s_rule:x=>x+" योजनाओं का हर नियम पढ़ा जा रहा है",s_skeptic:x=>x+" योजनाओं की दोबारा जांच हो रही है",s_read:x=>"जांच हुई: "+x,
- s_questions:"आपके लिए ज़्यादा से ज़्यादा 5 सवाल चुने जा रहे हैं",s_better:"एक सवाल और साफ किया गया",s_web:"हो सकता है कोई नियम छूटा हो। सरकारी वेबसाइट पर खोज रहे हैं",s_web_rule:x=>"सरकारी वेबसाइट पर मिला: "+x,s_plan:"आपके लिए कदम लिखे जा रहे हैं",
+ s_questions:"आपके लिए ज़्यादा से ज़्यादा 5 सवाल चुने जा रहे हैं",s_better:"एक सवाल और साफ किया गया",s_web:"हो सकता है कोई नियम छूटा हो। सरकारी वेबसाइट पर खोज रहे हैं",s_web_rule:x=>"सरकारी वेबसाइट पर मिला: "+x,s_plan:"आपके लिए कदम लिखे जा रहे हैं",s_early:"जो योजना तैयार है, उसकी दोबारा जांच शुरू हो गई है",s_slow:x=>"इसमें देर लग रही है, आपके जवाब के बाद जांचेंगे: "+x,
+ listen:"सुन रहे हैं। अब बोलें।",m_blocked:"Chrome को माइक की अनुमति नहीं है। वेब पते के बाईं ओर के निशान पर दबाएं, Microphone को Allow करें और फिर से बोलें दबाएं।",m_net:"आपकी आवाज़ Google तक नहीं पहुंची। इंटरनेट देखें, या सवाल लिखें।",m_nomic:"इस डिवाइस पर माइक नहीं मिला।",m_quiet:"कुछ सुनाई नहीं दिया। बोलें दबाएं और माइक के पास बोलें।",m_other:x=>"बोलना काम नहीं किया ("+x+")। सवाल लिख दें।",
  e_empty:"लिखें कि आपको क्या मदद चाहिए।",e_long:"थोड़ा छोटा लिखें।",e_private:"आधार, पैन, बैंक या फोन नंबर हटा दें।",e_busy:"यहां से बहुत सवाल आए हैं। एक घंटे बाद कोशिश करें।",e_expired:"यह पेज पुराना हो गया है। फिर से पूछें।",e_broken:"कुछ गड़बड़ हुई। फिर से कोशिश करें।",e_net:"इंटरनेट रुक गया। फिर से कोशिश करें।"
 }};
 const MODES=["find","about","stuck","choose","date"];
@@ -367,11 +369,11 @@ function drawAnswer(){
   const x=TYPES.find(y=>y[0]===a.tab);if(x)b.append(el("button",{cls:"go",style:"margin-top:22px",on:()=>{type=x[0];mode="find";show("home");ask()}},t("goto",L(x))));
  }}
 
-function fail(key,back){$("err").textContent=t("e_"+key)||t("e_broken");show(back);if(back==="questions"){$("qc").textContent=t("e_"+key);$("qc").style.color="#B3261E"}else $("msg").focus()}
+function fail(key,back){$("err").style.color="";$("err").textContent=t("e_"+key)||t("e_broken");show(back);if(back==="questions"){$("qc").textContent=t("e_"+key);$("qc").style.color="#B3261E"}else $("msg").focus()}
 async function send(body,back){
  if(busy)return;busy=1;steps=[];seen=new Set();now="";again=back==="questions";t0=moved=Date.now();show("working");
  let end=null;
- const take=e=>{if(e.type==="step"){moved=Date.now();if(e.agent&&e.agent!==now){if(now)seen.add(now);now=e.agent}steps.push({...e,at:Math.round((Date.now()-t0)/1000)});drawWork()}else if(e.type!=="wait")end=e};
+ const take=e=>{if(e.type==="step"){moved=Date.now();if((e.key==="profile"||e.key==="early")&&steps.some(s=>s.key===e.key))return;if(e.key==="early"&&now==="skeptic")return;if(e.agent&&e.agent!==now){if(now)seen.add(now);now=e.agent}steps.push({...e,at:Math.round((Date.now()-t0)/1000)});drawWork()}else if(e.type!=="wait")end=e};
  for(let round=0;round<8;round++){end=null;try{
   const r=await fetch("/api/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,lang})});
   const rd=r.body.getReader(),dec=new TextDecoder();let buf="";
@@ -387,6 +389,7 @@ async function send(body,back){
  if(end.type==="questions"){answers=[];missed=false;show("questions")}else show("answer")
 }
 function ask(){
+ $("err").style.color="";
  const m=$("msg").value.trim();if(m.length<5){$("err").textContent=t("e_empty");$("msg").focus();return}
  $("err").textContent="";if(hearing)hearing.stop();
  const f=mode==="find",form={};if(f)for(const k of["who","state","age","gender","income","caste","work"])form[k]=$(k).value.trim();
@@ -406,7 +409,11 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR){$("mic").hidden=false;$("mic").onclick=()=>{if(hearing){hearing.stop();return}
  const r=new SR(),old=$("msg").value.trim();r.lang=lang==="hi"?"hi-IN":"en-IN";r.interimResults=true;r.continuous=true;
  r.onresult=e=>{$("msg").value=((old?old+" ":"")+[...e.results].map(x=>x[0].transcript).join(" ")).slice(0,1200)};
- r.onend=r.onerror=()=>{hearing=null;draw()};hearing=r;r.start();draw()}}
+ let bad="";const say=(x,red)=>{$("err").textContent=x;$("err").style.color=red?"":"var(--go)"};
+ r.onstart=()=>say(t("listen"));
+ r.onerror=e=>{bad=e.error;const k={"not-allowed":"m_blocked","service-not-allowed":"m_blocked",network:"m_net","audio-capture":"m_nomic","no-speech":"m_quiet"}[bad];if(bad!=="aborted")say(k?t(k):t("m_other",bad),true)};
+ r.onend=()=>{hearing=null;if(!bad||bad==="aborted")say("");draw();if(!bad&&$("err").textContent==="")$("err").style.color=""};
+ hearing=r;try{r.start()}catch(x){hearing=null;say(t("m_other",x.name),true)}draw()}}
 addEventListener("beforeunload",e=>{if(busy)e.preventDefault()});
 show("home");
 </script>
