@@ -774,7 +774,7 @@ def _go_on(case, more):
     return True
 
 
-def start(message, tab="General", details="", papers=(), log=print, more=False):
+def start(message, tab="General", details="", papers=(), log=print, more=False, menu=""):
     case = Case(message, tab, details, papers)
     case.deadline = time.time() + LIMIT
     first = _try(lambda: front_desk(case, log), log) or {"action": "pass", "part": "", "other_tab": "", "to_user": ""}
@@ -785,7 +785,7 @@ def start(message, tab="General", details="", papers=(), log=print, more=False):
         case.status = first["action"]
         return case
     case.part = first.get("part") or ""
-    kind = first.get("kind")
+    kind = menu or first.get("kind")  # the menu the user chose counts more than a guess
     if kind in ("about", "stuck", "choose", "date"):
         case.answer = _try(lambda: answer_question(kind, case.task(), _state_in(case) or "", log), log) if kind != "date" else None
         if not (case.answer or {}).get("lines"):  # a date question, or a scheme that is not in our file

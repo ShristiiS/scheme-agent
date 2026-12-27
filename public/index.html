@@ -396,7 +396,7 @@ function ask(){
  $("err").textContent="";if(hearing)hearing.stop();
  const f=mode==="find",form={};if(f)for(const k of["who","state","age","gender","income","caste","work"])form[k]=$(k).value.trim();
  if(form.income)form.income=form.income.replace(/\D/g,"");
- send({message:m,tab:f?type:"General",form,papers:f?[...document.querySelectorAll("#papers input:checked")].map(e=>e.value):[]},"home")
+ send({message:m,menu:mode,tab:f?type:"General",form,papers:f?[...document.querySelectorAll("#papers input:checked")].map(e=>e.value):[]},"home")
 }
 $("ask").onclick=ask;
 $("msg").oninput=()=>{$("err").textContent=""};

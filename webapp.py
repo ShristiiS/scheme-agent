@@ -36,6 +36,9 @@ def _private(text):
     return bool(re.search(r"(?<!\d)\d(?:[ -]?\d){8,}(?!\d)", text) or re.search(r"\b[A-Za-z]{5}\d{4}[A-Za-z]\b", text))
 
 
+MENUS = ("about", "stuck", "choose", "date")
+
+
 def read_form(data):
     """The user's message, the form as one line of facts, and the ticked papers. Only known fields are used."""
     message = _clean(data.get("message"), LONGEST + 1)
@@ -239,7 +242,8 @@ def work(data, address, send):
         if language(message, lang) and not language(message, "en"):
             details = (details + " Write to the user in Hindi.").strip()
         send({"type": "step", "agent": "manager", "key": "start"})
-        case = start(message, tab, details, papers, log=log, more=save)
+        menu = {"menu": data["menu"]} if data.get("menu") in MENUS else {}  # the user already said what they want by choosing a menu
+        case = start(message, tab, details, papers, log=log, more=save, **menu)
     return last_event(case, lang, None, log)
 
 
