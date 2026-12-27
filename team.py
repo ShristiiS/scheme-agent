@@ -857,6 +857,65 @@ def _apply_case(case, rule_map, paper_map):
         case.reports[slug] = apply_answers(report, rules, papers)
 
 
+ANSWER_REPORT = {"name": "report", "description": "Say what every answer means for its rule.", "input_schema": {
+    "type": "object", "properties": {"answers": {"type": "array", "items": {"type": "object", "properties": {
+        "id": {"type": "string"}, "why": {"type": "string", "description": "one short sentence"},
+        "result": {"type": "string", "enum": ["meets", "breaks", "not_settled"]}},
+        "required": ["id", "why", "result"]}}}, "required": ["answers"]}}
+
+
+def judge_answers(case, asked, log=print):
+    """The Skeptic reads each rule with the user's real answer and decides. asked: [(question, "yes" or "no", [rule ids])].
+    The answer written down before the user spoke does not decide. Returns {rule id: "meets", "breaks" or "not_settled"}."""
+    rows, ids = [], {}
+    for question, answer, rule_ids in asked:
+        for rule_id in rule_ids:
+            slug, number = rule_id.split(":", 1)
+            rule = next((r for r in (case.reports.get(slug) or {}).get("rules") or [] if r["id"] == number and r.get("mark") == "unknown"), None)
+            if rule:
+                ids[f"A{len(rows) + 1}"] = rule_id
+                rows.append({"id": f"A{len(rows) + 1}", "scheme": SCHEMES.get(slug, {}).get("name") or "",
+                             "rule": _line_text(slug, rule.get("line")) or rule.get("words") or "", "question": question, "users_answer": answer})
+    if not rows:
+        return {}
+
+    def check(r):
+        got = [x.get("id") for x in r.get("answers") or []]
+        return [] if sorted(got, key=str) == sorted(ids) else ["Give every id exactly once"]
+
+    for _ in range(2):
+        report = _try(lambda: run_agent(
+            role="Skeptic agent", goal="Find out what each answer of the user means for its rule.", uses="nothing, only the task", limits="3 turns",
+            report="every id once, with why and the result", skill_name="answers",
+            task=f"{case.facts()}\n\nAnswers:\n{json.dumps(rows, ensure_ascii=False)}",
+            tools=[ANSWER_REPORT], do={}, check=check, max_turns=3, log=log), log)
+        if report:
+            for x in report["answers"]:
+                log(f"  [code] {ids[x['id']]}: {x['result']}. {x['why']}")
+            return {ids[x["id"]]: x["result"] for x in report["answers"]}
+    return {}
+
+
+def _use_judged(case, asked, judged):
+    """Write each decision into its rule. An answer that settles nothing, or that nobody could judge, never rejects anyone."""
+    for _, answer, rule_ids in asked:
+        other = "no" if answer == "yes" else "yes"
+        for rule_id in rule_ids:
+            slug, number = rule_id.split(":", 1)
+            for rule in (case.reports.get(slug) or {}).get("rules") or []:
+                if rule["id"] != number or rule.get("mark") != "unknown":
+                    continue
+                result = judged.get(rule_id)
+                if result == "meets":
+                    rule.update({"good_answer": answer, "good_answer_differs": False})
+                elif result == "breaks":
+                    rule.update({"good_answer": other, "good_answer_differs": False})
+                elif result == "not_settled":
+                    rule.update({"good_answer": other, "good_answer_differs": False, "unsure": True})
+                else:  # the check itself did not work
+                    rule["unsure"] = True
+
+
 def _copy_papers(case, paper_map):
     known = {}
     for slug, report in case.reports.items():
@@ -883,7 +942,7 @@ def finish(case, detail_answers_in, paper_answers, log=print, more=False):
     case.deadline = time.time() + LIMIT
     case.phase = "finish"
     case.later = []  # now the slow ones are checked too
-    rule_map = {}
+    rule_map, asked_now = {}, []
     if any(d.get("type") == "ticks" for d in case.questions.get("details") or []):
         asked = case.questions["details"]
         given = detail_answers_in if isinstance(detail_answers_in, list) else [(detail_answers_in or {}).get(str(i), "not_known") for i in range(len(asked))]
@@ -892,12 +951,15 @@ def finish(case, detail_answers_in, paper_answers, log=print, more=False):
         answer = detail_answers_in[i] if isinstance(detail_answers_in, list) and i < len(detail_answers_in) else (
             (detail_answers_in or {}).get(str(i), "not_known") if isinstance(detail_answers_in, dict) else "not_known")
         rule_map.update(detail_answers(detail, answer))
+        if detail.get("type") != "number" and answer in ("yes", "no"):  # limits in numbers are checked by code
+            asked_now.append((detail.get("ask") or "", answer, [r["id"] for r in detail.get("rules") or []]))
         case.answered.append({"question": detail.get("ask") or "", "answer": answer})
     paper_map = _paper_map(case, paper_answers)
     for group in case.questions.get("papers") or []:
         case.answered.append({"question": group.get("label") or "", "answer": paper_map.get((group.get("ids") or [""])[0], "")})
         if group.get("label") and case.answered[-1]["answer"] in ("yes", "no"):
             case.held.append({"name": group["label"], "answer": case.answered[-1]["answer"]})
+    _use_judged(case, asked_now, judge_answers(case, asked_now, log))
     _apply_case(case, rule_map, paper_map)
     for detail, item in zip(case.questions.get("details") or [], case.answered):
         _show_question(case, detail, item["answer"])
